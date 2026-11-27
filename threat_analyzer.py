@@ -69,14 +69,13 @@ def fetch_cisa_kev_map() -> dict[str, dict]:
 
 
 def fetch_epss_batch(cve_ids: list[str]) -> dict[str, dict]:
-    """FIRST EPSS API에 여러 CVE를 쉼표로 묶어 1회 일괄 조회합니다."""
+    """FIRST EPSS API에 모든 고유 CVE를 쉼표로 묶어 일괄 조회합니다."""
     if not cve_ids:
         return {}
 
     unique_cves = list(dict.fromkeys(c.upper() for c in cve_ids))
     epss_map = {}
 
-    # URL 길이 제한 방지를 위해 최대 50개씩 청크 분할 호출
     chunk_size = 50
     for i in range(0, len(unique_cves), chunk_size):
         chunk = unique_cves[i : i + chunk_size]
@@ -92,7 +91,7 @@ def fetch_epss_batch(cve_ids: list[str]) -> dict[str, dict]:
             for row in resp.json().get("data", []):
                 cve = row.get("cve", "").upper()
                 epss_map[cve] = {
-                    "epss": round(float(row.get("epss", 0.0)) * 100, 2),  # 백분율(%) 변환
+                    "epss": round(float(row.get("epss", 0.0)) * 100, 2),
                     "percentile": round(float(row.get("percentile", 0.0)) * 100, 1),
                 }
         except requests.RequestException as e:
@@ -102,16 +101,26 @@ def fetch_epss_batch(cve_ids: list[str]) -> dict[str, dict]:
 
 
 def fetch_nvd_cvss_map(cve_ids: list[str]) -> dict[str, dict]:
-    """NVD API 2.0에서 CVSS 점수를 조회하며, 이미 조회된 CVE는 로컬 캐시를 재사용합니다."""
+    """
+    NVD API 2.0에서 모든 CVE의 CVSS 점수를 누락 없이 전수 조회합니다.
+    비인증 한도(30초당 5건)를 준수하기 위해 건당 6.2초 대기하며, 1건 완료 시마다 즉시 로컬 캐시에 저장합니다.
+    """
     nvd_cache = load_json_file(NVD_CACHE_PATH, {})
     unique_cves = list(dict.fromkeys(c.upper() for c in cve_ids))
-    updated = False
 
-    for cve in unique_cves:
-        if cve in nvd_cache:
-            continue
+    pending_cves = [
+        c for c in unique_cves
+        if c not in nvd_cache or nvd_cache[c].get("severity") == "ERROR"
+    ]
 
-        print(f"  -> NVD API 조회 중: {cve}")
+    if pending_cves:
+        est_seconds = int(len(pending_cves) * 6.5)
+        print(f"[INFO] NVD 신규 조회 대상: {len(pending_cves)}개 CVE (예상 소요 시간: 약 {est_seconds}초)")
+    else:
+        print("[INFO] 모든 CVE가 NVD 로컬 캐시에 존재하여 즉시 로드합니다.")
+
+    for idx, cve in enumerate(pending_cves, start=1):
+        print(f"  -> NVD API 조회 중 ({idx}/{len(pending_cves)}): {cve}")
         try:
             resp = requests.get(
                 NVD_API_URL,
@@ -120,8 +129,8 @@ def fetch_nvd_cvss_map(cve_ids: list[str]) -> dict[str, dict]:
                 timeout=15,
             )
             if resp.status_code == 429:
-                print("  [WARN] NVD 요청 한도 초과, 6초 대기 후 재시도...")
-                time.sleep(6)
+                print("  [WARN] NVD 요청 한도 초과(429), 15초 대기 후 재시도...")
+                time.sleep(15)
                 resp = requests.get(
                     NVD_API_URL,
                     params={"cveId": cve},
@@ -137,7 +146,6 @@ def fetch_nvd_cvss_map(cve_ids: list[str]) -> dict[str, dict]:
 
             if vulns:
                 cve_obj = vulns[0].get("cve", {})
-                # 영문 공식 설명 추출 (추후 Gemini 분석 보조 자료)
                 for desc in cve_obj.get("descriptions", []):
                     if desc.get("lang") == "en":
                         en_description = desc.get("value", "")
@@ -159,15 +167,17 @@ def fetch_nvd_cvss_map(cve_ids: list[str]) -> dict[str, dict]:
                 "severity": severity,
                 "en_description": en_description[:600],
             }
-            updated = True
-            # NVD 비인증 Rate Limit(30초당 5건) 준수를 위한 안전 대기
-            time.sleep(1.5)
+            # 중간에 중단되더라도 진행분이 보존되도록 1건마다 즉시 저장
+            save_json_file(NVD_CACHE_PATH, nvd_cache)
+
+            if idx < len(pending_cves):
+                time.sleep(6.2)
+
         except requests.RequestException as e:
             print(f"  [WARN] NVD 조회 실패 ({cve}): {e}")
             nvd_cache[cve] = {"cvss_score": 0.0, "severity": "ERROR", "en_description": ""}
-
-    if updated:
-        save_json_file(NVD_CACHE_PATH, nvd_cache)
+            save_json_file(NVD_CACHE_PATH, nvd_cache)
+            time.sleep(6.2)
 
     return nvd_cache
 
@@ -191,10 +201,7 @@ def classify_blindspot(
     views: int,
     avg_views: float,
 ) -> tuple[str, float]:
-    """
-    글로벌 위협도와 국내 관심도(조회수)를 교차 분석해 사각지대 유형과 종합 위협 점수를 반환합니다.
-    """
-    # 글로벌 위협 점수 (0 ~ 100 환산)
+    """글로벌 위협도와 국내 관심도(조회수)를 교차 분석해 사각지대 유형과 종합 위협 점수를 반환합니다."""
     threat_score = (max_cvss * 5.0) + (max_epss * 0.3) + (20.0 if is_kev else 0.0)
     threat_score = round(min(threat_score, 100.0), 1)
 
@@ -214,10 +221,13 @@ def classify_blindspot(
 
 
 def enrich_notices_with_threat_intel(limit: int = 10, force_refresh: bool = False) -> list[dict]:
-    """KISA 공지 목록에 CVSS, EPSS, CISA KEV 및 사각지대 분류 결과를 결합합니다."""
+    """최신 KISA 공지(기본 5건)에 포함된 모든 CVE의 CVSS, EPSS, CISA KEV를 전수 교차 분석합니다."""
     notices = get_kisa_notices(limit=limit, force_refresh=force_refresh)
     if not notices:
         return []
+
+    # 기존 캐시에 10건이 들어있더라도 상위 limit(5건)만 정확히 슬라이싱
+    notices = notices[:limit]
 
     all_cves = [cve for n in notices for cve in n.get("cve_ids", [])]
 
@@ -285,7 +295,6 @@ def enrich_notices_with_threat_intel(limit: int = 10, force_refresh: bool = Fals
         }
         enriched_results.append(enriched_notice)
 
-    # 사각지대 우선순위 및 위협 점수 내림차순 정렬
     enriched_results.sort(
         key=lambda x: (x["category"] == "보안 사각지대 (최우선 경보)", x["threat_score"]),
         reverse=True,
@@ -297,11 +306,11 @@ def enrich_notices_with_threat_intel(limit: int = 10, force_refresh: bool = Fals
 
 if __name__ == "__main__":
     analyzed = enrich_notices_with_threat_intel(limit=10, force_refresh=False)
-    print("\n=== 4차원 위협 교차 분석 및 사각지대 판별 결과 ===")
+    print("\n=== 4차원 위협 교차 분석 및 사각지대 판별 결과 (최신 10건 전수 조사) ===")
     for idx, item in enumerate(analyzed, start=1):
-        print(f"{idx}. [{item['category']}] {item['title']}")
+        print(f"{idx}. [{item['category']}] {item['title']} (CVE {len(item['cve_details'])}개)")
         print(
-            f"   - 조회수: {item['views']} (게시판 평균: {item['avg_board_views']}) | "
+            f"   - 조회수: {item['views']} (10건 평균: {item['avg_board_views']}) | "
             f"최고 CVSS: {item['max_cvss']} | 최고 EPSS: {item['max_epss']}% | "
             f"CISA KEV: {item['is_cisa_kev']} | 위협점수: {item['threat_score']}"
         )
