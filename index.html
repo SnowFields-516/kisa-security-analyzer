@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KISA 보안공지 사각지대 위협 인텔리전스 대시보드</title>
+  <style>
+    :root {
+      --bg-main: #0b1120;
+      --bg-card: #111827;
+      --bg-card-hover: #1e293b;
+      --border: #1f2937;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent-blue: #38bdf8;
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.14);
+      --warning: #f59e0b;
+      --warning-bg: rgba(245, 158, 11, 0.14);
+      --purple: #a855f7;
+      --purple-bg: rgba(168, 85, 247, 0.14);
+      --safe: #10b981;
+      --safe-bg: rgba(16, 185, 129, 0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      line-height: 1.6;
+      padding: 24px;
+    }
+
+    .container { max-width: 1440px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { font-size: 1.65rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; }
+    header p { color: var(--text-muted); font-size: 0.92rem; margin-top: 4px; }
+    .meta-badge {
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      color: var(--accent-blue);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .kpi-label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 1.85rem; font-weight: 700; }
+    .kpi-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+
+    /* Matrix + Overview */
+    .matrix-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .legend { display: flex; gap: 14px; font-size: 0.8rem; color: var(--text-muted); flex-wrap: wrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    /* Main Split Layout */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    /* Filter Buttons */
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .filter-btn {
+      background: #1f2937;
+      color: var(--text-muted);
+      border: 1px solid #374151;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      background: var(--accent-blue);
+      color: #0f172a;
+      border-color: var(--accent-blue);
+      font-weight: 600;
+    }
+
+    /* Notice List Cards */
+    .notice-list { display: flex; flex-direction: column; gap: 10px; }
+    .notice-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: #0f172a;
+    }
+    .notice-item:hover { background: var(--bg-card-hover); border-color: #334155; }
+    .notice-item.selected {
+      border-color: var(--accent-blue);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .notice-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .badge-blindspot { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(239,68,68,0.3); }
+    .badge-urgent { background: var(--warning-bg); color: var(--warning); border: 1px solid rgba(245,158,11,0.3); }
+    .badge-overheat { background: var(--purple-bg); color: var(--purple); border: 1px solid rgba(168,85,247,0.3); }
+    .badge-normal { background: var(--safe-bg); color: var(--safe); border: 1px solid rgba(16,185,129,0.3); }
+
+    .notice-title { font-size: 0.98rem; font-weight: 600; color: #f9fafb; margin-bottom: 8px; }
+    .metrics-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .metric-pill {
+      background: #1e293b;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .kev-true { color: #fca5a5; font-weight: 700; }
+
+    /* Detail Report Panel */
+    .detail-sticky { position: sticky; top: 20px; }
+    .detail-header { border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; }
+    .detail-header h2 { font-size: 1.15rem; margin: 8px 0; color: #fff; }
+    .detail-link { color: var(--accent-blue); font-size: 0.84rem; text-decoration: none; }
+    .detail-link:hover { text-decoration: underline; }
+
+    .cve-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 16px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+    .cve-box-title { font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; }
+    .cve-row {
+      font-size: 0.82rem;
+      padding: 6px 0;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .cve-row:last-child { border-bottom: none; }
+
+    .ai-report-box {
+      background: #0f172a;
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      padding: 16px;
+      font-size: 0.9rem;
+      color: #e5e7eb;
+      max-height: 540px;
+      overflow-y: auto;
+    }
+    .ai-report-box h3 { color: var(--accent-blue); font-size: 0.98rem; margin: 14px 0 6px; }
+    .ai-report-box h3:first-child { margin-top: 0; }
+    .ai-report-box ul, .ai-report-box ol { padding-left: 20px; margin-bottom: 8px; }
+    .ai-report-box li { margin-bottom: 4px; }
+    .ai-report-box strong { color: #ffffff; }
+    .ai-report-box hr { border: 0; border-top: 1px solid #1f2937; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🛡️ KISA 보안공지 사각지대 위협 인텔리전스 대시보드</h1>
+        <p>국내 보안공지 관심도(조회수) × 글로벌 3대 위협 지표(NVD CVSS · FIRST EPSS · CISA KEV) 교차 분석 및 Gemini AI 대응 가이드</p>
+      </div>
+      <div class="meta-badge">분석 기준 시각: 2026-11-28 01:39:11</div>
+    </header>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <section class="matrix-section">
+      <div class="section-title">
+        <span>📊 보안 사각지대 매트릭스 (국내 조회수 vs 글로벌 위협 점수) — 점을 클릭하면 상세 리포트가 열립니다</span>
+        <div class="legend">
+          <span><i class="dot" style="background:#ef4444"></i>보안 사각지대 (고위험·저관심)</span>
+          <span><i class="dot" style="background:#f59e0b"></i>긴급 대응 이슈 (고위험·고관심)</span>
+          <span><i class="dot" style="background:#a855f7"></i>이슈 과열형 (저위험·고관심)</span>
+          <span><i class="dot" style="background:#10b981"></i>일반 모니터링</span>
+        </div>
+      </div>
+      <svg id="matrixChart" viewBox="0 0 900 260" style="width:100%; height:auto; background:#0f172a; border-radius:8px; border:1px solid #1f2937;"></svg>
+    </section>
+
+    <div class="main-grid">
+      <section class="panel">
+        <div class="section-title">
+          <span>📋 분석된 KISA 보안 권고 목록 (우선순위 정렬)</span>
+        </div>
+        <div class="filters" id="filterBar">
+          <button class="filter-btn active" data-filter="ALL">전체 보기</button>
+          <button class="filter-btn" data-filter="보안 사각지대 (최우선 경보)">🚨 보안 사각지대</button>
+          <button class="filter-btn" data-filter="긴급 대응 이슈 (고위험·고관심)">🔥 긴급 대응 이슈</button>
+          <button class="filter-btn" data-filter="이슈 과열형 (저위험·고관심)">📢 이슈 과열형</button>
+          <button class="filter-btn" data-filter="일반 모니터링">✅ 일반 모니터링</button>
+        </div>
+        <div class="notice-list" id="noticeList"></div>
+      </section>
+
+      <aside class="panel detail-sticky" id="detailPanel"></aside>
+    </div>
+  </div>
+
+  <script>
+    const NOTICES = [{"notice_num": 2655, "title": "Palo Alto Networks 제품 보안 업데이트 권고", "date": "2026-11-27", "views": 3181, "url": "https://krcert.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72332", "cve_ids": ["CVE-2026-46300"], "content": "□ 개요\no Palo Alto Networks社는 자사 제품에서 발생하는 취약점을 해결한 보안 업데이트 발표 [1]\no 영향을 받는 버전을 사용 중인 사용자는 해결 방안에 따라 최신 버전으로 업데이트 권고\n□ 설명\no Palo Alto Networks PAN-OS에 포함된 Linux Kernel에서 발생하는 Out-of-bounds Write 취약점(CVE-2026-46300) [1][2]\n□ 영향을 받는 제품 및 해결 방안\n취약점\n제품명\n영향받는 버전\n해결 버전\nCVE-2026-46300\nPAN-OS 10.2\n10.2.7-h41 미만\n10.2.7-h41 이상\nCVE-2026-46300\nPAN-OS 10.2\n10.2.10-h45 미만\n10.2.10-h45 이상\nCVE-2026-46300\nPAN-OS 10.2\n10.2.13-h29 미만\n10.2.13-h29 이상\nCVE-2026-46300\nPAN-OS 10.2\n10.2.16-h14 미만\n10.2.16-h14 이상\nCVE-2026-46300\nPAN-OS 10.2\n10.2.18-h15 미만\n10.2.18-h15 이상\nCVE-2026-46300\nPAN-OS 11.1\n11.1.4-h40 미만\n11.1.4-h40 이상\nCVE-2026-46300\nPAN-OS 11.1\n11.1.6-h42 미만\n11.1.6-h42 이상\nCVE-2026-46300\nPAN-OS 11.1\n11.1.7-h14 미만\n11.1.7-h14 이상\nCVE-2026-46300\nPAN-OS 11.1\n11.1.10-h38 미만\n11.1.10-h38 이상\nCVE-2026-46300\nPAN-OS 11.1\n11.1.13-h18 미만\n11.1.13-h18 이상\nCVE-2026-46300\nPAN-OS 11.1\n11.1.16-h6 미만\n11.1.16-h6 이상\nCVE-2026-46300\nPAN-OS 11.2\n11.2.4-h25 미만\n11.2.4-h25 이상\nCVE-2026-46300\nPAN-OS 11.2\n11.2.7-h25 미만\n11.2.7-h25 이상\nCVE-2026-46300\nPAN-OS 11.2\n11.2.10-h19 미만\n11.2.10-h19 이상\nCVE-2026-46300\nPAN-OS 11.2\n11.2.13-h6 미만\n11.2.13-h6 이상\nCVE-2026-46300\nPAN-OS 11.2\n11.2.16-h3 미만\n11.2.16-h3 이상\nCVE-2026-46300\nPAN-OS 12.1\n12.1.4-h15 미만\n12.1.4-h15 이상\nCVE-2026-46300\nPAN-OS 12.1\n12.1.7-h15 미만\n12.1.7-h15 이상\nCVE-2026-46300\nPAN-OS 12.1\n12.1.10-h6 미만\n12.1.10-h6 이상\nCVE-2026-46300\nPAN-OS 12.2\n12.2.4-h3 미만\n12.2.4-h3 이상\n※ 하단의 참고 사이트를 확인하여 업데이트 수행 [1]\n□ 참고사이트\n[1]\nhttps://security.paloaltonetworks.com/PAN-SA-2026-0015\n[2]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-46300\n□ 문의사항\no 한국인터넷진흥원 사이버민원센터 : 국번없이 118\n□ 작성 : 디지털위협대응본부 취약점관리센터\n페이스북\n트위터\n카카오톡\n네이버\n공유하기\n닫기\n페이스북\n트위터\n카카오톡\n네이버\n링크복사", "views_per_hour": 124.14, "avg_board_views": 10675.5, "max_cvss": 7.8, "max_epss": 2.96, "is_cisa_kev": true, "ransomware_linked": false, "threat_score": 59.9, "category": "보안 사각지대 (최우선 경보)", "cve_details": [{"cve_id": "CVE-2026-46300", "cvss_score": 7.8, "severity": "HIGH", "epss_percent": 2.96, "epss_percentile": 88.0, "is_cisa_kev": true, "kev_info": {"date_added": "2026-10-28", "ransomware_use": "Unknown", "required_action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines."}, "en_description": "In the Linux kernel, the following vulnerability has been resolved:\n\nnet: skbuff: preserve shared-frag marker during coalescing\n\nskb_try_coalesce() can attach paged frags from @from to @to.  If @from\nhas SKBFL_SHARED_FRAG set, the resulting @to skb can contain the same\nexternally-owned or page-cache-backed frags, but the shared-frag marker\nis currently lost.\n\nThat breaks the invariant relied on by later in-place writers.  In\nparticular, ESP input checks skb_has_shared_frag() before deciding\nwhether an uncloned nonlinear skb can skip skb_cow_data().  If TCP\nreceive coalescing has moved shared f"}], "ai_report": "[Gemini API 호출 오류] 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"}, {"notice_num": 2654, "title": "Synology 제품 보안 업데이트 권고", "date": "2026-11-27", "views": 5564, "url": "https://krcert.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72331", "cve_ids": ["CVE-2026-120382"], "content": "□ 개요\no Synology社는 자사 제품에서 발생하는 취약점을 해결한 보안 업데이트 발표 [1]\no 영향을 받는 버전을 사용 중인 사용자는 해결 방안에 따라 최신 버전으로 업데이트 권고\n□ 설명\no Synology DiskStation Manager(DSM)에서 발생하는 Argument Injection 취약점(CVE-2026-120382) [1][2]\n□ 영향을 받는 제품 및 해결 방안\n취약점\n제품명\n영향받는 버전\n해결 버전\nCVE-2026-120382\nDSM 7.1\n7.1.1-42962-10 미만\n7.1.1-42962-10 이상\nCVE-2026-120382\nDSM 7.2.1\n7.2.1-69057-14 미만\n7.2.1-69057-14 이상\nCVE-2026-120382\nDSM 7.2.2\n7.2.2-72806-11 미만\n7.2.2-72806-11 이상\nCVE-2026-120382\nDSM 7.3\n7.3.2-86009-6 미만\n7.3.2-86009-6 이상\nCVE-2026-120382\nDSM 7.4\n7.4.1-90080-2 미만\n7.4.1-90080-2 이상\n※ 하단의 참고 사이트를 확인하여 업데이트 수행 [1]\n□ 참고사이트\n[1]\nhttps://www.synology.com/en-global/security/advisory/Synology_SA_26_21\n[2]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-120382\n□ 문의사항\no 한국인터넷진흥원 사이버민원센터 : 국번없이 118\n□ 작성 : 디지털위협대응본부 취약점관리센터\n페이스북\n트위터\n카카오톡\n네이버\n공유하기\n닫기\n페이스북\n트위터\n카카오톡\n네이버\n링크복사", "views_per_hour": 217.14, "avg_board_views": 10675.5, "max_cvss": 9.8, "max_epss": 1.57, "is_cisa_kev": false, "ransomware_linked": false, "threat_score": 49.5, "category": "보안 사각지대 (최우선 경보)", "cve_details": [{"cve_id": "CVE-2026-120382", "cvss_score": 9.8, "severity": "CRITICAL", "epss_percent": 1.57, "epss_percentile": 75.6, "is_cisa_kev": false, "kev_info": null, "en_description": "An improper neutralization of argument delimiters in a command vulnerability in the OAuth API in Synology DiskStation Manager (DSM) before 7.1.1-42962-10, 7.2.1-69057-14, 7.2.2-72806-11, 7.3.2-86009-6, and 7.4.1-90080-2 allows remote attackers to read or write arbitrary files and conduct denial-of-service attacks."}], "ai_report": "### 1. 비전문가용 3줄 요약\n* **핵심 위험:** 사내 주요 파일 공유 및 백업용으로 쓰이는 Synology NAS(DSM)에서 비밀번호 없이도 시스템 전체를 원격 장악할 수 있는 치명적 보안 취약점(CVSS 9.8)이 발견되었습니다.\n* **영향도:** 공격자가 NAS에 침투할 경우 사내 기밀 데이터 탈취, 백업 파일 삭제 및 랜섬웨어 유포 거점으로 악용될 수 있습니다.\n* **조치 요구:** 국내 인지도가 낮아 방치될 위험이 매우 높으므로, 운영 중인 Synology 장비의 펌웨어를 즉시 최신 보안 버전으로 업데이트해야 합니다.\n\n---\n\n### 2. 위험성 및 사각지대 진단\n* **사각지대 진단 (최우선 경보):** 본 공지의 국내 조회수는 657회로 평소 KISA 보안공지 평균(약 15,505회)의 4% 수준에 불과합니다. 국내 기업 및 기관의 보안 인지도가 극히 저조한 반면, 글로벌 위험도는 **CVSS 9.8(Critical)**로 최고 수준에 달해 전형적인 '보안 사각지대' 위협으로 분류됩니다.\n* **방치 시 위험성:** Synology NAS는 기업의 1차 기밀 저장소이자 백업 인프라인 경우가 많습니다. 특히 공인 IP나 포트포워딩을 통해 외부에 노출된 장비는 전 세계 자동화 스캐너의 1차 타깃이 되며, 장비 침해 시 내부망 횡적 이동(Lateral Movement)을 위한 침투 교두보로 전락할 위험이 매우 큽니다.\n\n---\n\n### 3. 예상 공격 시나리오\n1. **정찰 및 타깃 탐색:** Shodan, Censys 등 OSINT 검색 엔진 및 포트 스캔을 통해 외부에 노출된 Synology DSM 관리 포트(기본 5000/5001번 등)를 식별합니다.\n2. **취약점 악용(인자 주입):** DSM 내 인증 처리 컴포넌트인 OAuth API로 특수 조작된 인자 구분자(Argument Delimiter)를 포함한 HTTP 요청을 전송합니다.\n3. **원격 코드 실행(RCE):** 시스템 내부 명령 실행 과정에서 공격자가 주입한 파라미터가 실행되어, 인증 절차를 거치지 않고도 root 또는 시스템 관리자 권한을 획득합니다.\n4. **목적 달성:** 저장된 기업 백업본 삭제/암호화, 사내 기밀 유출, C2(명령제어) 서버 연결을 통한 2차 내부망 침투를 감행합니다.\n\n---\n\n### 4. 긴급 대응 및 우회 조치 체크리스트\n\n#### [정식 조치: 최신 보안 패치 적용]\n- [ ] **DSM 펌웨어 즉시 업데이트:** 관리자 콘솔(`제어판 > 업데이트 및 복원`) 접속 후 버전 확인 및 업데이트 수행\n  * DSM 7.1 계열 $\\rightarrow$ **7.1.1-42962-10 이상**\n  * DSM 7.2.1 계열 $\\rightarrow$ **7.2.1-69057-14 이상**\n  * DSM 7.2.2 계열 $\\rightarrow$ **7.2.2-72806-11 이상**\n  * DSM 7.3 계열 $\\rightarrow$ **7.3.2-86009-6 이상**\n  * DSM 7.4 계열 $\\rightarrow$ **7.4.1-90080-2 이상**\n\n#### [긴급 완화 조치: 즉시 패치 불가 시]\n- [ ] **인터넷 직접 노출 차단 (최우선 필수):** 공유기/방화벽의 DSM 관리 포트(5000, 5001) 포트포워딩을 즉시 해제하고, Synology QuickConnect 외부 접속 기능을 비활성화\n- [ ] **접근 통제 강화:** NAS 관리 인터페이스 접근은 내부망 IP 및 사내 인가된 VPN을 통해서만 가능하도록 접근 통제 정책(ACL) 적용\n- [ ] **로그 및 비정상 징후 모니터링:** `로그 센터`를 통해 외부 IP로부터 발생하는 비정상적인 인증/OAuth API 호출 시도 및 CPU/네트워크 트래픽 급증 여부 집중 점검"}, {"notice_num": 2652, "title": "Drupal 제품 보안 업데이트 권고", "date": "2026-11-26", "views": 6748, "url": "https://krcert.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72329", "cve_ids": ["CVE-2026-132165", "CVE-2026-136716"], "content": "□ 개요\no Drupal社는 자사 제품에서 발생하는 취약점을 해결한 보안 업데이트 발표 [1][2]\no 영향을 받는 버전을 사용 중인 사용자는 해결 방안에 따라 최신 버전으로 업데이트 권고\n□ 설명\no Drupal core에서 발생하는 Missing Authentication for Critical Function 취약점(CVE-2026-132165) [1][3]\no Drupal core에서 발생하는 Improper Check for Unusual or Exceptional Conditions 취약점(CVE-2026-136716) [2][4]\n□ 영향을 받는 제품 및 해결 방안\n취약점\n제품명\n영향받는 버전\n해결 버전\nCVE-2026-132165\nDrupal core\n10.6.22 미만\n10.6.22 이상\nCVE-2026-132165\nDrupal core\n11.0.0 이상 11.3.22 미만\n11.3.22 이상\nCVE-2026-132165\nDrupal core\n11.4.0 이상 11.4.13 미만\n11.4.13 이상\nCVE-2026-136716\nDrupal core\n10.6.23 미만\n10.6.23 이상\nCVE-2026-136716\nDrupal core\n11.0.0 이상 11.3.23 미만\n11.3.23 이상\nCVE-2026-136716\nDrupal core\n11.4.0 이상 11.4.14 미만\n11.4.14 이상\n※ 하단의 참고 사이트를 확인하여 업데이트 수행 [1][2]\n□ 참고사이트\n[1]\nhttps://www.drupal.org/sa-core-2026-017\n[2]\nhttps://www.drupal.org/sa-core-2026-019\n[3]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-132165\n[4]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-136716\n□ 문의사항\no 한국인터넷진흥원 사이버민원센터 : 국번없이 118\n□ 작성 : 디지털위협대응본부 취약점관리센터\n페이스북\n트위터\n카카오톡\n네이버\n공유하기\n닫기\n페이스북\n트위터\n카카오톡\n네이버\n링크복사", "views_per_hour": 135.98, "avg_board_views": 10675.5, "max_cvss": 0.0, "max_epss": 8.38, "is_cisa_kev": true, "ransomware_linked": false, "threat_score": 22.5, "category": "보안 사각지대 (최우선 경보)", "cve_details": [{"cve_id": "CVE-2026-132165", "cvss_score": 0.0, "severity": "NONE", "epss_percent": 8.38, "epss_percentile": 95.7, "is_cisa_kev": true, "kev_info": {"date_added": "2026-11-24", "ransomware_use": "Unknown", "required_action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines."}, "en_description": "Missing Authentication for Critical Function vulnerability in Drupal Drupal core allows Exploiting Incorrectly Configured Access Control Security Levels. This issue affects Drupal core versions: from 0.0.0 to 10.6.22, from 11.0.0 to 11.3.22, from 11.4.0 to 11.4.13."}, {"cve_id": "CVE-2026-136716", "cvss_score": 0.0, "severity": "NONE", "epss_percent": 1.21, "epss_percentile": 68.4, "is_cisa_kev": false, "kev_info": null, "en_description": "Improper Check for Unusual or Exceptional Conditions vulnerability in Drupal Drupal core allows Forceful Browsing. This issue affects Drupal core versions: from 0.0.0 to 10.6.23, from 11.0.0 to 11.3.23, from 11.4.0 to 11.4.14."}], "ai_report": "[Gemini API 호출 오류] 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"}, {"notice_num": 2647, "title": "BeyondTrust 제품 보안 업데이트 권고", "date": "2026-11-24", "views": 12558, "url": "https://krcert.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72324", "cve_ids": ["CVE-2026-102764"], "content": "□ 개요\no BeyondTrust社는 자사 제품에서 발생하는 취약점을 해결한 보안 업데이트 발표 [1]\no 영향을 받는 버전을 사용 중인 사용자는 해결 방안에 따라 최신 버전으로 업데이트 권고\n□ 설명\no BeyondTrust Remote Support에서 발생하는 Authentication Bypass by Spoofing 취약점(CVE-2026-102764) [1][2]\n□ 영향을 받는 제품 및 해결 방안\n취약점\n제품명\n영향받는 버전\n해결 버전\nCVE-2026-102764\nRemote Support\n26.2.3 이하\n26.3.1 이상\n※ 하단의 참고 사이트를 확인하여 업데이트 수행 [1]\n□ 참고사이트\n[1]\nhttps://www.beyondtrust.com/trust-center/security-advisories/bt26-05\n[2]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-102764\n□ 문의사항\no 한국인터넷진흥원 사이버민원센터 : 국번없이 118\n□ 작성 : 디지털위협대응본부 취약점관리센터\n페이스북\n트위터\n카카오톡\n네이버\n공유하기\n닫기\n페이스북\n트위터\n카카오톡\n네이버\n링크복사", "views_per_hour": 128.64, "avg_board_views": 10675.5, "max_cvss": 9.8, "max_epss": 3.15, "is_cisa_kev": true, "ransomware_linked": false, "threat_score": 69.9, "category": "긴급 대응 이슈 (고위험·고관심)", "cve_details": [{"cve_id": "CVE-2026-102764", "cvss_score": 9.8, "severity": "CRITICAL", "epss_percent": 3.15, "epss_percentile": 88.7, "is_cisa_kev": true, "kev_info": {"date_added": "2026-10-16", "ransomware_use": "Unknown", "required_action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines."}, "en_description": "The vulnerability exists within internal components of BeyondTrust’s Remote Support product. The components did not adequately validate the origin of the messages it received. Under the right conditions, this could allow an attacker to perform file operations on the appliance."}], "ai_report": "### 1. 비전문가용 3줄 요약\n- 원격 지원 솔루션인 BeyondTrust Remote Support에서 인증 없이 시스템 권한을 탈취당할 수 있는 치명적 보안 취약점(CVSS 9.8)이 발견되었습니다.\n- 미국 CISA에서 이미 실제 해킹 공격에 악용되고 있음을 공식 확인(KEV 등재)한 초고위험 취약점입니다.\n- 기업 내부망 침투 및 관리자 권한 장악 위험이 매우 높으므로, 해당 제품 버전을 즉시 최신 버전(26.3.1 이상)으로 업데이트해야 합니다.\n\n---\n\n### 2. 위험성 및 사각지대 진단\n- **글로벌 위협 지표 대비 낮은 국내 인지도 (보안 사각지대):** \n  글로벌 기준 최고 위험도인 CVSS 9.8과 CISA KEV(실제 악용 확인)에 등록되어 해외에서는 긴급 비상이 걸린 사안이나, 국내 KISA 공지 조회수는 평균 대비 약 67% 수준(10,461회 / 평균 15,505회)에 머물러 있어 국내 조직들의 경각심이 현저히 부족한 **'최우선 경보'** 사각지대 상태입니다.\n- **방치 시 위험성:** \n  원격 지원 도구는 인프라 및 엔드포인트 전반에 대한 최고 권한 접근 통로로 사용됩니다. 본 취약점(CVE-2026-102764)은 공격자가 별도의 계정 없이도 내부 컴포넌트 간 통신을 위조하여 인증을 우회하고 임의 파일 조작 및 악성코드 실행이 가능하므로, 방치 시 전사적 내부망 침투의 교두보로 직결됩니다.\n\n---\n\n### 3. 예상 공격 시나리오\n1. **정찰 및 타깃 식별:** 공격자는 Shodan, Censys 등을 통해 인터넷에 노출된 BeyondTrust Remote Support 서버(26.2.3 이하 버전)를 탐색합니다.\n2. **스푸핑(위조) 메시지 전송 및 인증 우회:** 솔루션 내부 컴포넌트가 수신 메시지의 출처를 제대로 검증하지 않는 허점을 악용해, 내부 신뢰 컴포넌트에서 온 것처럼 조작된 네트워크 패킷을 주입합니다.\n3. **임의 파일 조작 및 원격 코드 실행:** 인증을 우회한 뒤 시스템 내 임의 파일 생성/변조 권한을 획득하고, 웹쉘(WebShell)이나 악성 백도어를 심어 관리자(SYSTEM/root) 권한으로 원격 명령을 실행합니다.\n4. **측면 이동(Lateral Movement):** 원격 지원 콘솔에 연결된 임직원 PC 및 내부 서버들에 일괄적으로 악성 페이로드를 배포하여 사내 전체 인프라를 장악합니다.\n\n---\n\n### 4. 긴급 대응 및 우회 조치 체크리스트\n- [ ] **[최우선] 공식 보안 패치 적용:**\n  - 대상 제품: BeyondTrust Remote Support 26.2.3 이하 버전\n  - 조치 방안: 제조사 공식 패치인 **26.3.1 이상 버전으로 즉시 업그레이드** 수행\n- [ ] **[임시 조치 1] 외부 노출 차단 및 접근 IP 제한 (패치 불가/지연 시):**\n  - Remote Support 관리 인터페이스가 인터넷 전체(0.0.0.0/0)에 노출되지 않도록 경계 방화벽에서 즉시 인바운드 차단\n  - 사내 VPN 및 인가된 고정 IP 대역에서만 포트 접근이 가능하도록 화이트리스트 접근 제어 적용\n- [ ] **[임시 조치 2] 통신 로그 모니터링 및 침해 흔적 조사 (SOC/관제):**\n  - Remote Support 서버의 컴포넌트 간 통신 로그 및 웹 서비스 로그에서 비정상적인 IP/메시지 인입 흔적 전수 조사\n  - 서버 내 최근 생성된 비인가 스크립트 파일(.jsp, .php, .sh, .bat 등) 및 시스템 프로세스 이상 실행 여부 긴급 점검"}, {"notice_num": 2648, "title": "ConnectWise 제품 보안 업데이트 권고", "date": "2026-11-24", "views": 12456, "url": "https://krcert.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72325", "cve_ids": ["CVE-2026-84869"], "content": "□ 개요\no ConnectWise社는 자사 제품에서 발생하는 취약점을 해결한 보안 업데이트 발표 [1]\no 영향을 받는 버전을 사용 중인 사용자는 해결 방안에 따라 최신 버전으로 업데이트 권고\n□ 설명\no ConnectWise ScreenConnect에서 발생하는 Missing Authorization 취약점(CVE-2026-84869) [1][2]\n□ 영향을 받는 제품 및 해결 방안\n취약점\n제품명\n영향받는 버전\n해결 버전\nCVE-2026-84869\nScreenConnect\n26.6.5 미만\n26.6.5 이상\n※ 하단의 참고 사이트를 확인하여 업데이트 수행 [1]\n□ 참고사이트\n[1]\nhttps://www.connectwise.com/company/trust/security-bulletins/2026-09-08-screenconnect-bulletin\n[2]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-84869\n□ 문의사항\no 한국인터넷진흥원 사이버민원센터 : 국번없이 118\n□ 작성 : 디지털위협대응본부 취약점관리센터\n페이스북\n트위터\n카카오톡\n네이버\n공유하기\n닫기\n페이스북\n트위터\n카카오톡\n네이버\n링크복사", "views_per_hour": 127.59, "avg_board_views": 10675.5, "max_cvss": 9.9, "max_epss": 0.92, "is_cisa_kev": true, "ransomware_linked": false, "threat_score": 69.8, "category": "긴급 대응 이슈 (고위험·고관심)", "cve_details": [{"cve_id": "CVE-2026-84869", "cvss_score": 9.9, "severity": "CRITICAL", "epss_percent": 0.92, "epss_percentile": 58.7, "is_cisa_kev": true, "kev_info": {"date_added": "2026-09-11", "ransomware_use": "Unknown", "required_action": "Apply mitigations in accordance with vendor instructions, ensuring compliance with CISA’s BOD 26-04 Prioritizing Security Updates Based on Risk (see URL in Notes) guidance and CISA’s “Forensics Triage Requirements” (see URL in Notes). Follow applicable BOD 26-04 guidance for cloud services or discontinue use of the product if mitigations are unavailable. Stakeholders are responsible for evaluating each asset's internet exposure and ensuring adherence to BOD 26-04 patching guidelines."}, "en_description": "A condition in the ScreenConnect client may allow files to be transferred and executed through an active remote session without authorization or Host confirmation in certain circumstances. ScreenConnect servers are not impacted."}], "ai_report": "### 1. 비전문가용 3줄 요약\n- 원격 제어 프로그램인 ConnectWise ScreenConnect 클라이언트에서 사용자 승인 없이 악성 파일을 강제 전송·실행할 수 있는 치명적 취약점(CVSS 9.9)이 발생했습니다.\n- 이미 해외에서 실제 해킹 공격에 악용 중인 사실이 확인(CISA KEV 등재)되어 글로벌 경보가 발령되었습니다.\n- 임직원 PC가 원격 제어를 통해 순식간에 악성코드 감염 및 내부망 침투 거점으로 전락할 수 있으므로 즉시 최신 버전(26.6.5 이상)으로 업데이트해야 합니다.\n\n---\n\n### 2. 위험성 및 사각지대 진단\n- **글로벌 위협 수준(CRITICAL):** 취약점 심각도 **CVSS 9.9**의 초고위험 단계이며, 미국 CISA의 악용 확인 목록(**CISA KEV**)에 등록되어 실제 위협 행위자들이 활발히 공격 도구로 사용 중입니다.\n- **국내 보안 사각지대 분석:** 국내 게시판 평균 조회수(15,505회) 대비 본 공지의 관심도(10,334회)는 현저히 낮아 **보안 사각지대(최우선 경보, 종합점수 69.8점)**로 분류되었습니다.\n- **방치 시 위험성:** 대다수 보안팀이 '서버' 보안에 집중하는 반면, 본 취약점은 **'엔드포인트 클라이언트'**에 영향을 줍니다. IT 유지보수나 원격근무용으로 광범위하게 깔려 있는 클라이언트 패치를 놓칠 경우, 공격자가 정상 원격 세션을 악용해 백신(EDR)을 우회하고 전사 단말을 장악할 수 있습니다.\n\n---\n\n### 3. 예상 공격 시나리오\n1. **세션 수립 또는 탈취:** 공격자가 피싱, 사회공학적 기법, 또는 기존에 확보한 접근 권한을 이용해 대상 PC와 ConnectWise ScreenConnect 원격 제어 세션을 활성화합니다.\n2. **인가 우회 및 악성 페이로드 전송:** 클라이언트의 권한 검증 부재(Missing Authorization) 결함을 악용하여, 단말기 사용자(Host)의 화면에 승인 요청 팝업을 띄우지 않고 백그라운드에서 랜섬웨어, 인포스틸러 등 악성 실행 파일을 전송합니다.\n3. **무인가 코드 실행 및 내부망 침투:** 전송된 악성 파일이 사용자 인지 없이 자동 실행되어 권한을 획득하고, C2 서버와 통신을 시작하여 기업 내부 네트워크로 횡적 이동(Lateral Movement)을 감행합니다.\n\n---\n\n### 4. 긴급 대응 및 우회 조치 체크리스트\n- [ ] **[최우선] 공식 보안 패치 배포**\n  - 사내 설치된 모든 ConnectWise ScreenConnect 클라이언트 버전을 확인하고, 즉시 **26.6.5 이상**으로 업데이트 (중앙 자산관리솔루션/EDR을 통한 강제 배포 권장)\n- [ ] **[임시 조치] 미인가 원격 세션 네트워크 차단**\n  - 패치 적용 전까지 방화벽 및 보안 게이트웨이에서 사내 네트워크로 인입/출출되는 불필요한 ConnectWise 트래픽 및 관련 통신 도메인을 임시 차단하거나 화이트리스트 IP로 제한\n- [ ] **[탐지 강화] 엔드포인트 이상 행위 모니터링**\n  - EDR/SIEM 관제 정책에 ScreenConnect 실행 프로세스(`ScreenConnect.ClientService.exe` 등)가 하위 프로세스로 `cmd.exe`, `powershell.exe`, 비인가 실행 파일(`.exe`, `.bat`)을 생성하는지 탐지 룰 긴급 적용 및 전수 조사"}, {"notice_num": 2651, "title": "VMware 제품 보안 업데이트 권고", "date": "2026-11-25", "views": 11055, "url": "https://krcert.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72328", "cve_ids": ["CVE-2026-123903", "CVE-2026-123910", "CVE-2026-123911", "CVE-2026-123912", "CVE-2026-123913", "CVE-2026-123904", "CVE-2026-123905", "CVE-2026-123906", "CVE-2026-123907"], "content": "□ 개요\no Broadcom社는 자사 제품에서 발생하는 취약점을 해결한 보안 업데이트 발표 [1]\no 영향을 받는 버전을 사용 중인 사용자는 해결 방안에 따라 최신 버전으로 업데이트 권고\n□ 설명\no VMware Telco Cloud Platform, VMware Telco Cloud Infrastructure, VMware Cloud Foundation, VMware vCenter, VMware vSphere Foundation에서 발생하는 취약점(CVE-2026-123903) [1]\no VMware Telco Cloud Platform, VMware Cloud Foundation, VMware ESX, VMware vSphere Foundation에서 발생하는 취약점(CVE-2026-123910) [1]\no VMware Telco Cloud Platform, VMware Cloud Foundation, VMware ESX, VMware vSphere Foundation에서 발생하는 취약점(CVE-2026-123911) [1]\no VMware Telco Cloud Platform, VMware Cloud Foundation, VMware ESX, VMware vSphere Foundation, VMware Workstation, VMware Fusion에서 발생하는 취약점(CVE-2026-123912) [1]\no VMware Telco Cloud Platform, VMware Cloud Foundation, VMware ESX, VMware vSphere Foundation에서 발생하는 취약점(CVE-2026-123913) [1]\no VMware Telco Cloud Platform, VMware Telco Cloud Infrastructure, VMware Cloud Foundation, VMware vCenter, VMware vSphere Foundation에서 발생하는 취약점(CVE-2026-123904) [1]\no VMware Telco Cloud Platform, VMware Telco Cloud Infrastructure, VMware Cloud Foundation, VMware vCenter, VMware vSphere Foundation에서 발생하는 취약점(CVE-2026-123905) [1]\no VMware Telco Cloud Platform, VMware Telco Cloud Infrastructure, VMware Cloud Foundation, VMware vCenter, VMware vSphere Foundation에서 발생하는 취약점(CVE-2026-123906) [1]\no VMware Telco Cloud Platform, VMware Telco Cloud Infrastructure, VMware Cloud Foundation, VMware vCenter, VMware vSphere Foundation에서 발생하는 취약점(CVE-2026-123907) [1]\n□ 영향을 받는 제품 및 해결 방안\n취약점\n제품명\n영향받는 버전\n해결 버전\nCVE-2026-123903\nVMware Telco Cloud Platform\n3.0\n8.0 U3m 이상\nCVE-2026-123903\nVMware Telco Cloud Platform\n4.x\n8.0 U3m 이상\nCVE-2026-123903\nVMware Telco Cloud Platform\n5.0.x\n8.0 U3m 이상\nCVE-2026-123903\nVMware Telco Cloud Platform\n5.1.x\n8.0 U3m 이상\nCVE-2026-123903\nVMware Telco Cloud Platform\n5.2\n8.0 U3m 이상\nCVE-2026-123903\nVMware Telco Cloud Infrastructure\n3.0\n8.0 U3m 이상\nCVE-2026-123903\nVMware Cloud Foundation\n5.x\n5.2.5 이상\nCVE-2026-123903\nVMware vCenter\n7.0\nBroadcom 기술지원 문의\nCVE-2026-123903", "views_per_hour": 150.15, "avg_board_views": 10675.5, "max_cvss": 9.8, "max_epss": 2.45, "is_cisa_kev": false, "ransomware_linked": false, "threat_score": 49.7, "category": "긴급 대응 이슈 (고위험·고관심)", "cve_details": [{"cve_id": "CVE-2026-123903", "cvss_score": 9.8, "severity": "CRITICAL", "epss_percent": 2.45, "epss_percentile": 85.1, "is_cisa_kev": false, "kev_info": null, "en_description": "VMware vCenter contains an authentication bypass vulnerability in the VMware Directory Service. Broadcom has evaluated the severity of this issue to be in the Critical severity range with a maximum CVSSv3 base score of 9.8.\nAffected versions:\nVMware vCenter Server 9.1.x.x: fixed in 9.1.2\nVMware vCenter Server 9.0.x.x: fixed in 9.0.2.0300\nVMware vCenter Server 8.0: fixed in 8.0 U3m\nVMware Cloud Foundation 5.x: fixed in 5.2.5\nVMware Telco Cloud Platform 3.0: fixed in KB463501\nVMware Telco Cloud Platform 4.x: fixed in KB463501\nVMware Telco Cloud Platform 5.0.x: fixed in KB463501\nVMware Telco Clou"}, {"cve_id": "CVE-2026-123910", "cvss_score": 9.8, "severity": "CRITICAL", "epss_percent": 1.41, "epss_percentile": 72.8, "is_cisa_kev": false, "kev_info": null, "en_description": "ESX contains a heap out-of-bounds write vulnerability in the I/O filter service. Broadcom has evaluated the severity of this issue to be in the Critical severity range with a maximum CVSSv3 base score of 9.8.\nAffected versions:\nVMware ESX 9.1.x.x: fixed in ESXi-9.1.2.0-25946735\nVMware ESX 9.0.x.x: fixed in ESXi-9.0.2.0200-25953133\nVMware ESX 8.0: fixed in ESXi80U3m-25926933\nVMware Cloud Foundation 5.x: fixed in 5.2.5\nVMware Telco Cloud Platform 5.0.x: fixed in KB463501\nVMware Telco Cloud Platform 5.1.x: fixed in KB463501"}, {"cve_id": "CVE-2026-123911", "cvss_score": 9.8, "severity": "CRITICAL", "epss_percent": 1.34, "epss_percentile": 71.4, "is_cisa_kev": false, "kev_info": null, "en_description": "ESX contains a use-after-free vulnerability in the I/O filter service. Broadcom has evaluated the severity of this issue to be in the Critical severity range with a maximum CVSSv3 base score of 9.8.\nAffected versions:\nVMware ESX 9.1.x.x: fixed in ESXi-9.1.2.0-25946735\nVMware ESX 9.0.x.x: fixed in ESXi-9.0.2.0200-25953133\nVMware ESX 8.0: fixed in ESXi80U3m-25926933\nVMware Cloud Foundation 5.x: fixed in 5.2.5\nVMware Telco Cloud Platform 5.0.x: fixed in KB463501\nVMware Telco Cloud Platform 5.1.x: fixed in KB463501"}, {"cve_id": "CVE-2026-123912", "cvss_score": 9.3, "severity": "CRITICAL", "epss_percent": 0.52, "epss_percentile": 37.8, "is_cisa_kev": false, "kev_info": null, "en_description": "VMware ESXi, Workstation, and Fusion contain an out-of-bounds write vulnerability in the XHCI USB controller. Broadcom has evaluated the severity of this issue to be in the Critical severity range with a maximum CVSSv3 base score of 9.3.\nAffected versions:\nVMware ESX 9.1.x.x: fixed in ESXi-9.1.2.0-25946735\nVMware ESX 9.0.x.x: fixed in ESXi-9.0.2.0200-25953133\nVMware ESX 8.0: fixed in ESXi80U3m-25926933\nVMware Cloud Foundation 5.x: fixed in 5.2.5\nVMware Telco Cloud Platform 5.0.x: fixed in KB463501\nVMware Telco Cloud Platform 5.1.x: fixed in KB463501\nVMware Workstation 25H2: fixed in 26H1u1\nVMw"}, {"cve_id": "CVE-2026-123913", "cvss_score": 8.2, "severity": "HIGH", "epss_percent": 0.39, "epss_percentile": 25.2, "is_cisa_kev": false, "kev_info": null, "en_description": "VMware ESX contains a stack-based buffer-overflow vulnerability in the VMkernel. Broadcom has evaluated the severity of this issue to be in the Important severity range with a maximum CVSSv3 base score of 8.2.\nAffected versions:\nVMware ESX 9.1.x.x: fixed in ESXi-9.1.2.0-25946735\nVMware ESX 9.0.x.x: fixed in ESXi-9.0.2.0200-25953133\nVMware ESX 8.0: fixed in ESXi80U3m-25926933\nVMware Cloud Foundation 5.x: fixed in 5.2.5\nVMware Telco Cloud Platform 5.0.x: fixed in KB463501\nVMware Telco Cloud Platform 5.1.x: fixed in KB463501"}, {"cve_id": "CVE-2026-123904", "cvss_score": 7.5, "severity": "HIGH", "epss_percent": 1.17, "epss_percentile": 67.2, "is_cisa_kev": false, "kev_info": null, "en_description": "VMware vCenter contains an arbitrary file write vulnerability while processing certain archives. Broadcom has evaluated the severity of this issue to be in the Important severity range with a maximum CVSSv3 base score of 7.5.\nAffected versions:\nVMware vCenter Server 9.1.x.x: fixed in 9.1.2\nVMware vCenter Server 9.0.x.x: fixed in 9.0.2.0300\nVMware vCenter Server 8.0: fixed in 8.0 U3m\nVMware Cloud Foundation 5.x: fixed in 5.2.5\nVMware Telco Cloud Platform 3.0: fixed in KB463501\nVMware Telco Cloud Platform 4.x: fixed in KB463501\nVMware Telco Cloud Platform 5.0.x: fixed in KB463501\nVMware Telco Cl"}, {"cve_id": "CVE-2026-123905", "cvss_score": 7.5, "severity": "HIGH", "epss_percent": 1.19, "epss_percentile": 67.9, "is_cisa_kev": false, "kev_info": null, "en_description": "VMware vCenter contains multiple denial-of-service vulnerabilities in the VMware Directory Service. Broadcom has evaluated the severity of these issues to be in the Important severity range with a maximum CVSSv3 base score of 7.5.\nAffected versions:\nVMware vCenter Server 9.1.x.x: fixed in 9.1.2\nVMware vCenter Server 9.0.x.x: fixed in 9.0.2.0300\nVMware vCenter Server 8.0: fixed in 8.0 U3m\nVMware Cloud Foundation 5.x: fixed in 5.2.5\nVMware Telco Cloud Platform 3.0: fixed in KB463501\nVMware Telco Cloud Platform 4.x: fixed in KB463501\nVMware Telco Cloud Platform 5.0.x: fixed in KB463501\nVMware Tel"}, {"cve_id": "CVE-2026-123906", "cvss_score": 7.5, "severity": "HIGH", "epss_percent": 1.19, "epss_percentile": 67.9, "is_cisa_kev": false, "kev_info": null, "en_description": "VMware vCenter contains multiple denial-of-service vulnerabilities in the VMware Directory Service. Broadcom has evaluated the severity of these issues to be in the Important severity range with a maximum CVSSv3 base score of 7.5.\nAffected versions:\nVMware vCenter Server 9.1.x.x: fixed in 9.1.2\nVMware vCenter Server 9.0.x.x: fixed in 9.0.2.0300\nVMware vCenter Server 8.0: fixed in 8.0 U3m\nVMware Cloud Foundation 5.x: fixed in 5.2.5\nVMware Telco Cloud Platform 3.0: fixed in KB463501\nVMware Telco Cloud Platform 4.x: fixed in KB463501\nVMware Telco Cloud Platform 5.0.x: fixed in KB463501\nVMware Tel"}, {"cve_id": "CVE-2026-123907", "cvss_score": 7.5, "severity": "HIGH", "epss_percent": 1.19, "epss_percentile": 67.9, "is_cisa_kev": false, "kev_info": null, "en_description": "VMware vCenter contains multiple denial-of-service vulnerabilities in the VMware Directory Service. Broadcom has evaluated the severity of these issues to be in the Important severity range with a maximum CVSSv3 base score of 7.5.\nAffected versions:\nVMware vCenter Server 9.1.x.x: fixed in 9.1.2\nVMware vCenter Server 9.0.x.x: fixed in 9.0.2.0300\nVMware vCenter Server 8.0: fixed in 8.0 U3m\nVMware Cloud Foundation 5.x: fixed in 5.2.5\nVMware Telco Cloud Platform 3.0: fixed in KB463501\nVMware Telco Cloud Platform 4.x: fixed in KB463501\nVMware Telco Cloud Platform 5.0.x: fixed in KB463501\nVMware Tel"}], "ai_report": "### [긴급 보안 권고] VMware 가상화 솔루션 치명적 취약점 대응 리포트\n\n---\n\n### 1. 비전문가용 3줄 요약\n* 사내 핵심 가상화 인프라인 VMware vCenter 및 ESX/ESXi에서 **로그인 없이 관리자 권한을 탈취(CVSS 9.8)**할 수 있는 치명적 보안 결함이 발견되었습니다.\n* 공격자가 해당 결함을 악용할 경우, 가상화 환경 전체를 장악하거나 호스트 시스템의 통제권을 완전히 빼앗길 수 있습니다.\n* 현재 국내 관심도가 낮아 대응이 지연되고 있으나, 피해 발생 시 전사 서비스 중단으로 이어질 수 있어 **최우선 긴급 패치 적용이 필수적**입니다.\n\n---\n\n### 2. 위험성 및 사각지대 진단\n* **국내 인지도 저조에 따른 사각지대 형성:** 해당 공지의 조회수(8,506회)는 KISA 보안공지 평균(15,505회)의 약 55% 수준에 불과합니다. KEV(알려진 악용 목록)에 아직 등재되지 않아 현업의 경각심이 낮으나, 인프라의 근간을 흔드는 CVSS 9.8의 초고위험 취약점이 다수 포함되어 있어 '보안 사각지대(최우선 경보)'로 분류되었습니다.\n* **인프라 장악 및 대규모 피해 위험:** vCenter(디렉터리 서비스) 인증 우회(CVE-2026-123903) 및 ESX 커널/I/O 필터 메모리 손상 취약점(CVE-2026-123910, 123911)은 단일 공격으로도 전사 VM(가상머신) 삭제, 랜섬웨어 유포, 내부망 거점 확보를 가능하게 하므로 방치 시 치명적인 경영 리스크로 직결됩니다.\n\n---\n\n### 3. 예상 공격 시나리오\n1. **초기 침투 및 인증 우회:** 내부망에 접근한 공격자가 vCenter의 디렉터리 서비스 취약점(CVE-2026-123903)을 악용하여 유효한 계정 없이 최고 관리자 권한을 획득합니다.\n2. **권한 상승 및 VM 이스케이프:** ESX I/O 필터 및 XHCI USB 컨트롤러 취약점(CVE-2026-123910, 123912)을 트리거하여 개별 가상머신(Guest)의 격리 환경을 뚫고 호스트(Host/Hypervisor) 커널 제어권을 탈취합니다.\n3. **인프라 파괴 및 랜섬웨어 전파:** 장악한 하이퍼바이저를 통해 운영 중인 모든 업무 VM의 스토리지(VMDK)를 일괄 암호화하거나 데이터를 외부로 유출하고 서비스를 중단시킵니다.\n\n---\n\n### 4. 긴급 대응 및 우회 조치 체크리스트\n\n- [ ] **[최우선] 공식 보안 패치 적용:**\n  - Broadcom 공식 보안 권고를 확인하여 영향받는 제품(vCenter Server, ESX/ESXi, Cloud Foundation 등)을 최신 릴리스 버전으로 즉시 업데이트합니다.\n- [ ] **[임시 완화책 1] 관리 인터페이스 네트워크 접근 통제:**\n  - 즉각적인 패치가 불가할 경우, vCenter 웹 콘솔, ESXi 관리 인터페이스(TCP 443, 902, 389, 636 등)를 공용 네트워크 및 일반 사내망과 엄격히 분리(사설 보안 관리망 및 인가된 IP/VPN 전용 허용).\n- [ ] **[임시 완화책 2] 가상머신 하드웨어 구성 점검:**\n  - 운영 중인 가상머신 중 불필요한 USB 컨트롤러(XHCI) 및 외부 디바이스 장치를 제거하여 USB 컨트롤러 취약점(CVE-2026-123912) 악용 경로를 사전 차단.\n- [ ] **[관제 강화] 비정상 인증 및 메모리 크래시 모니터링:**\n  - SOC 관제팀은 vCenter 로그인 로그에서 비정상적인 세션 생성 이력 및 ESXi VMkernel 로그 내 `I/O filter`, `heap out-of-bounds` 관련 오류/패닉 발생 여부를 집중 모니터링."}, {"notice_num": 2653, "title": "Linux 제품 보안 업데이트 권고", "date": "2026-11-26", "views": 11522, "url": "https://krcert.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72330", "cve_ids": ["CVE-2026-99362"], "content": "□ 개요\no Linux 재단은 자사 제품에서 발생하는 취약점을 해결한 보안 업데이트 발표 [1]\no 영향을 받는 버전을 사용 중인 사용자는 해결 방안에 따라 최신 버전으로 업데이트 권고\n□ 설명\no Linux Kernel의 NFS 서버(nfsd)에서 발생하는 Out-of-bounds Write 취약점(CVE-2026-99362) [1][2]\n□ 영향을 받는 제품 및 해결 방안\n취약점\n제품명\n영향받는 버전\n해결 버전\nCVE-2026-99362\nLinux Kernel\n3.16 이상 5.10.275 미만\n5.10.275 이상\nCVE-2026-99362\nLinux Kernel\n5.11 이상 5.15.226 미만\n5.15.226 이상\nCVE-2026-99362\nLinux Kernel\n5.16 이상 6.1.193 미만\n6.1.193 이상\nCVE-2026-99362\nLinux Kernel\n6.2 이상 6.6.163 미만\n6.6.163 이상\nCVE-2026-99362\nLinux Kernel\n6.7 이상 6.12.117 미만\n6.12.117 이상\nCVE-2026-99362\nLinux Kernel\n6.13 이상 6.18.61 미만\n6.18.61 이상\nCVE-2026-99362\nLinux Kernel\n6.19 이상 7.3.2 미만\n7.3.2 이상\n※ 하단의 참고 사이트를 확인하여 업데이트 수행 [1]\n□ 참고사이트\n[1]\nhttps://git.kernel.org/pub/scm/linux/security/vulns.git/tree/cve/published/2026/CVE-2026-99362.dyad\n[2]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-99362\n□ 문의사항\no 한국인터넷진흥원 사이버민원센터 : 국번없이 118\n□ 작성 : 디지털위협대응본부 취약점관리센터\n페이스북\n트위터\n카카오톡\n네이버\n공유하기\n닫기\n페이스북\n트위터\n카카오톡\n네이버\n링크복사", "views_per_hour": 232.18, "avg_board_views": 10675.5, "max_cvss": 9.8, "max_epss": 0.76, "is_cisa_kev": false, "ransomware_linked": false, "threat_score": 49.2, "category": "긴급 대응 이슈 (고위험·고관심)", "cve_details": [{"cve_id": "CVE-2026-99362", "cvss_score": 9.8, "severity": "CRITICAL", "epss_percent": 0.76, "epss_percentile": 51.4, "is_cisa_kev": false, "kev_info": null, "en_description": "In the Linux kernel, the following vulnerability has been resolved:\n\nnfsd: preflight SEQUENCE replies before accepting a slot\n\nnfsd4_sequence() narrows the reply buffer to the session's cached\nreply limit before it accepts the slot seqid. A client may negotiate\nca_maxresponsesize_cached down to NFSD_MIN_HDR_SEQ_SZ, and\nnfsd4_alloc_slot() then gives every slot a zero-length sl_data[]. A\nCOMPOUND tag can fill that narrowed buffer until it holds the\nSEQUENCE opcode but not the status word that follows.\nnfsd4_encode_operation() returns without running\nnfsd4_encode_sequence(), so cstate.data_offset"}], "ai_report": "**[보안관제/취약점 대응 긴급 리포트] Linux Kernel NFS 서버 취약점(CVE-2026-99362)**\n\n---\n\n### 1. 비전문가용 3줄 요약\n- **위험도 극상:** 전사 리눅스 서버에서 파일 공유(NFS) 서비스를 사용할 경우, 인증 없이 원격에서 서버 제어권을 탈취당할 수 있는 치명적 취약점(CVSS 9.8)입니다.\n- **영향 범위 광범위:** 과거 3.x 버전부터 최신 커널에 이르기까지 대부분의 Linux 커널 버전이 영향 대상입니다.\n- **선제 조치 필요:** 공격 성공 시 서버 완전 장악 및 시스템 중단(DoS)이 가능하므로, 최신 커널 업데이트 또는 NFS 서비스 포트 차단 조치가 시급합니다.\n\n---\n\n### 2. 위험성 및 사각지대 진단\n- **국내 관심도 대비 높은 위험성(보안 사각지대):** \n  - 본 공지의 국내 조회수는 6,486회로 게시판 평균(15,505회)의 절반 이하에 머물러 있어, 국내 인프라 관리자들의 인지도가 낮은 **'보안 사각지대(최우선 경보)'**로 분류됩니다.\n- **글로벌 위협 지표 분석:**\n  - **CVSS 9.8(CRITICAL):** 네트워크를 통해 권한 없이 악용 가능한 최고 수준의 위험도를 보유하고 있습니다.\n  - 현재 CISA KEV(실제 악용 목록) 미등재 및 EPSS(0.76%) 수준이지만, 커널 레벨의 Out-of-bounds Write(메모리 경계 밖 쓰기) 취약점 특성상 PoC(개념 증명 코드) 공개 시 급속도로 대규모 무차별 공격으로 발전할 위험이 매우 높습니다.\n- **방치 시 위험:** 대다수의 클라우드 인스턴스, 스토리지 서버, 컨테이너 호스트 노드가 루트(Root) 권한 탈취 위험에 노출됩니다.\n\n---\n\n### 3. 예상 공격 시나리오\n1. **정찰 및 타깃 탐색:** 공격자는 인터넷 또는 내부망 스캐닝을 통해 NFS 표준 포트(TCP/UDP 2049)가 개방된 취약한 Linux 서버를 식별합니다.\n2. **악의적 NFSv4 패킷 전송:** 취약한 커널의 `nfsd4_sequence()` 처리 로직 허점을 노려, 슬롯 시퀀스 번호(slot seqid) 검증 전에 조작된 시퀀스 응답 버퍼(Sequence Reply Buffer)를 포함한 악성 요청을 전송합니다.\n3. **메모리 오염 및 원격 코드 실행(RCE):** Out-of-bounds Write(경계 밖 쓰기)를 유발하여 커널 메모리 공간을 오염시키고, 커널 권한(Ring 0 / Root)으로 악성 페이로드를 실행하거나 커널 패닉(Kernel Panic, DoS)을 유발해 인프라를 마비시킵니다.\n\n---\n\n### 4. 긴급 대응 및 우회 조치 체크리스트\n- [ ] **[최우선] Linux 커널 긴급 보안 패치 및 리부팅**\n  - 각 배포판(RHEL/CentOS, Ubuntu, Rocky Linux 등) 패키지 매니저를 통해 보안 커널 적용\n  - *패치 버전:* 5.10.275 / 5.15.226 / 6.1.193 / 6.6.163 / 6.12.117 / 6.18.61 / 7.3.2 이상\n- [ ] **[우회 방안 1] 네트워크 접근 제어 (NFS 포트 차단)**\n  - NFS 서비스 포트(`TCP/UDP 2049`) 및 RPC 관련 포트(`111`)에 대한 외부 인터넷 직접 노출 차단\n  - 방화벽(iptables, ufw, 보안그룹)을 통해 인가된 신뢰 IP(내부 스토리지 연동 서버 등)만 화이트리스트로 접근 허용\n- [ ] **[우회 방안 2] 불필요한 NFS 서비스 중지 및 모듈 비활성화**\n  - NFS 서버 기능이 불필요한 인스턴스의 경우 즉시 서비스 중지 및 자동 시작 해제\n    ```bash\n    systemctl stop nfs-server && systemctl disable nfs-server\n    ```\n- [ ] **[모니터링 강화] SOC 비정상 트래픽 탐지**\n  - 네트워크 보안 장비(IDS/IPS)에서 2049 포트로 유입되는 비정상 대용량/비정형 NFS 시퀀스 요청 트래픽 모니터링 및 차단 룰 적용"}, {"notice_num": 2649, "title": "Splunk 제품 보안 업데이트 권고", "date": "2026-11-24", "views": 14713, "url": "https://krcert.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72326", "cve_ids": ["CVE-2026-76536", "CVE-2026-76535", "CVE-2026-76538", "CVE-2026-76540", "CVE-2026-76544", "CVE-2026-131175", "CVE-2026-131178", "CVE-2026-131179", "CVE-2026-131182", "CVE-2026-131190", "CVE-2026-131192", "CVE-2026-131196", "CVE-2026-131177", "CVE-2026-131181", "CVE-2026-131188"], "content": "□ 개요\no Splunk社는 자사 제품에서 발생하는 취약점을 해결한 보안 업데이트 발표 [1]\no 영향을 받는 버전을 사용 중인 사용자는 해결 방안에 따라 최신 버전으로 업데이트 권고\n□ 설명\no Splunk Enterprise에서 발생하는 Improper Authentication 취약점(CVE-2026-76536) [1][2]\no Splunk Enterprise에서 발생하는 Improper Authentication 취약점(CVE-2026-76535) [1][3]\no Splunk Enterprise에서 발생하는 Improper Neutralization of Special Elements in Data Query Logic 취약점(CVE-2026-76538) [1][4]\no Splunk Enterprise에서 발생하는 Missing Authorization 취약점(CVE-2026-76540) [1][5]\no Splunk Enterprise에서 발생하는 Command Injection 취약점(CVE-2026-76544) [1][6]\no Splunk Enterprise에서 발생하는 Improper Neutralization of Special Elements in Data Query Logic 취약점(CVE-2026-131175) [1][7]\no Splunk Enterprise에서 발생하는 Injection 취약점(CVE-2026-131178) [1][8]\no Splunk Enterprise에서 발생하는 Injection 취약점(CVE-2026-131179) [1][9]\no Splunk Enterprise에서 발생하는 Improper Encoding or Escaping of Output 취약점(CVE-2026-131182) [1][10]\no Splunk Enterprise에서 발생하는 Use of Hard-coded Credentials 취약점(CVE-2026-131190) [1][11]\no Splunk Enterprise에서 발생하는 Authentication Bypass by Primary Weakness 취약점(CVE-2026-131192) [1][12]\no Splunk Enterprise에서 발생하는 NULL Pointer Dereference 취약점(CVE-2026-131196) [1][13]\no Splunk Enterprise에서 발생하는 Injection 취약점(CVE-2026-131177) [1][14]\no Splunk Enterprise에서 발생하는 Improper Neutralization of Special Elements in Data Query Logic 취약점(CVE-2026-131181) [1][15]\no Splunk Enterprise에서 발생하는 CSRF 취약점(CVE-2026-131188) [1][16]\n□ 영향을 받는 제품 및 해결 방안\n취약점\n제품명\n영향받는 버전\n해결 버전\nCVE-2026-76536\nSplunk Enterprise\n9.4.0 이상 9.4.17 미만\n9.4.17 이상\nCVE-2026-76536\nSplunk Enterprise\n10.0.0 이상 10.0.12 미만\n10.0.12 이상\nCVE-2026-76536\nSplunk Enterprise\n10.2.0 이상 10.2.9 미만\n10.2.9 이상\nCVE-2026-76536\nSplunk Enterprise\n10.4.0 이상 10.4.5 미만\n10.4.5 이상\nCVE-2026-76535\nSplunk Enterprise\n9.4.0 이상 9.4.17 미만\n9.4.17 이상\nCVE-2026-76535\nSplunk Enterprise\n10.0.0 이상 10.0.12 미만\n10.0.12 이상\nCVE-2026-76535\nSplunk Enterprise\n10.2.0 이상 10.2.9 미만\n10.2.9 이상\nCVE-2026-76535\nSplunk Enterprise\n10.4.0 이상 10.4.5 미만\n10.4.5 이상\nCVE-2026-76535\nSplunk Enterprise\n10.6.0.5\n10.6.1 이상\nCVE-2026-7653", "views_per_hour": 150.71, "avg_board_views": 10675.5, "max_cvss": 9.4, "max_epss": 0.53, "is_cisa_kev": false, "ransomware_linked": false, "threat_score": 47.2, "category": "긴급 대응 이슈 (고위험·고관심)", "cve_details": [{"cve_id": "CVE-2026-76536", "cvss_score": 9.4, "severity": "CRITICAL", "epss_percent": 0.53, "epss_percentile": 37.9, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.5, 10.2.9, 10.0.12, and 9.4.17, an unauthenticated user could use an empty clustering shared secret to read and modify clustering configuration through the cluster configuration Representational State Transfer (REST) API endpoint on a standalone instance. This could expose clustering configuration, persist attacker-controlled clustering settings, and disrupt clustering operations.\nThe vulnerability is possible because Splunk Enterprise accepts the empty clustering shared secret as a shared-authentication candidate on a standalone instance when clusterin"}, {"cve_id": "CVE-2026-76535", "cvss_score": 9.1, "severity": "CRITICAL", "epss_percent": 0.42, "epss_percentile": 27.8, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.6.1, 10.4.5, 10.2.9, 10.0.12, and 9.4.17, an unauthenticated user could run arbitrary Search Processing Language (SPL) searches through RapidDiag task collection as an authenticated user. With this access, the user could read or modify data and configuration available to that authenticated user.\nThe vulnerability is possible because Splunk Enterprise accepts an empty shared secret when it authenticates RapidDiag task-collection requests.\nFor more information see Using RapidDiag (https://help.splunk.com/en/splunk-enterprise/administer/troubleshoot/9.3/cont"}, {"cve_id": "CVE-2026-76538", "cvss_score": 8.8, "severity": "HIGH", "epss_percent": 0.52, "epss_percentile": 37.4, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.5, 10.2.9, 10.0.12, and 9.4.16, a user who does not hold the \"admin\" or \"power\" Splunk roles could cause Splunk Enterprise to run arbitrary Search Processing Language (SPL) searches with elevated privileges through data model acceleration.\nThe vulnerability is possible because Splunk Enterprise does not correctly neutralize caller-supplied data model acceleration values before it places them into generated summarization searches."}, {"cve_id": "CVE-2026-76540", "cvss_score": 8.8, "severity": "HIGH", "epss_percent": 0.42, "epss_percentile": 27.7, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 9.4.17, 10.0.12, 10.2.9, and 10.4.5, a user who does not hold the \"admin\" or \"power\" Splunk roles can configure a metric alert through the Representational State Transfer (REST) API that runs a search with elevated privileges. The vulnerability lets the user access or modify data and disrupt the Splunk Enterprise instance.\nThe vulnerability occurs because Splunk Enterprise does not enforce the required role-based authorization when it processes metric alert configuration through the REST API. Splunk Enterprise schedules the resulting search with elevated aut"}, {"cve_id": "CVE-2026-76544", "cvss_score": 8.1, "severity": "HIGH", "epss_percent": 0.39, "epss_percentile": 25.0, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.5, 10.2.9, 10.0.12, and 9.4.16, a user who does not hold the \"admin\" or \"power\" Splunk roles could cause scheduled metric alert searches to run arbitrary Search Processing Language (SPL) commands and access credentials stored in cleartext. This requires at least one non-internal metric index on the instance.\nThe vulnerability is possible because Splunk Enterprise does not fully validate metric alert filter input before using it in a scheduled search."}, {"cve_id": "CVE-2026-131175", "cvss_score": 7.6, "severity": "HIGH", "epss_percent": 0.35, "epss_percentile": 21.3, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.4, 10.2.8, 10.0.11, and 9.4.16, a user who holds the \"power\" Splunk role could create and share a metric alert that causes Analytics Workspace to run a malicious Search Processing Language (SPL) when another authenticated user opens a link to the alert. The malicious SPL could expose data, modify data, or disrupt services available in the affected session. \nThe vulnerability is possible because Analytics Workspace does not fully neutralize metric alert names before including the names in SPL.\nThe vulnerability requires the attacker to phish the user by "}, {"cve_id": "CVE-2026-131178", "cvss_score": 7.6, "severity": "HIGH", "epss_percent": 0.35, "epss_percentile": 21.3, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.5, 10.2.9, 10.0.12, and 9.4.17, a user who holds the \"power\" Splunk role could craft a shared Classic Dashboard that runs arbitrary Search Processing Language (SPL) commands for another authenticated user. Exploitation requires the dashboard viewer to open the shared dashboard. The injected commands could access data available to the dashboard viewer, modify data available to the dashboard viewer, and partially disrupt Splunk Enterprise.\nFor more information see Add sparklines to search results (https://help.splunk.com/en/splunk-enterprise/search/search"}, {"cve_id": "CVE-2026-131179", "cvss_score": 7.6, "severity": "HIGH", "epss_percent": 0.35, "epss_percentile": 21.3, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.5, 10.2.9, 10.0.12, and 9.4.17, a user who holds the \"power\" Splunk role could add attacker-controlled Search Processing Language (SPL) to a shared dashboard. When another user opens the dashboard in Splunk Web, Splunk Enterprise could run the attacker-controlled SPL using the permissions of that dashboard viewer. The attacker-controlled SPL could expose stored credentials, modify indexed data, and reduce availability.\nThe vulnerability is possible because Splunk Enterprise does not neutralize special elements in search filter values before it builds op"}, {"cve_id": "CVE-2026-131182", "cvss_score": 7.6, "severity": "HIGH", "epss_percent": 0.35, "epss_percentile": 20.9, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.5, 10.2.9, 10.0.12, and 9.4.17, a user who holds the \"power\" Splunk role could store malicious Search Processing Language (SPL) in a shared dashboard. The malicious SPL could run using the permissions of the user who opened the dashboard and could access or modify data available to that user and disrupt Splunk Enterprise availability.\nThe vulnerability is possible because Splunk Enterprise does not preserve quoted search argument boundaries when it processes a dashboard search.\nThe vulnerability requires the attacker to phish the affected user by tricki"}, {"cve_id": "CVE-2026-131190", "cvss_score": 7.5, "severity": "HIGH", "epss_percent": 0.53, "epss_percentile": 38.4, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.5, 10.2.9, 10.0.12, and 9.4.17, an unauthenticated user could access RapidDiag process metadata and log file inventory information through the Representational State Transfer (REST) API.\nThe vulnerability is possible because certain RapidDiag REST API endpoints accept a factory-default shared key for node authentication, which lets requests bypass Splunk user authentication.\nFor more information see Using RapidDiag (https://help.splunk.com/en/splunk-enterprise/administer/troubleshoot/9.0/contact-splunk-support/using-rapiddiag) and Secure Splunk Enterpri"}, {"cve_id": "CVE-2026-131192", "cvss_score": 7.5, "severity": "HIGH", "epss_percent": 0.5, "epss_percentile": 35.9, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.6.1, 10.4.5, 10.2.9, 10.0.12, and 9.4.17, an unauthenticated user could access live event data from the indexing pipeline through the Representational State Transfer (REST) API on a standalone instance or a search head that is not an indexer cluster member.\nThe vulnerability is possible because Splunk Enterprise accepts an empty shared key during service authentication."}, {"cve_id": "CVE-2026-131196", "cvss_score": 7.5, "severity": "HIGH", "epss_percent": 0.48, "epss_percentile": 34.0, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.5, 10.2.9, 10.0.12, and 9.4.17, an unauthenticated user who can connect to a Splunk-to-Splunk (S2S) data forwarding receiver could cause the Splunk daemon to terminate unexpectedly. The unexpected termination interrupts data indexing and access to the management API and Splunk Web until the Splunk Enterprise process restarts.\nThe vulnerability is possible because the S2S data forwarding receiver does not validate an optional field in forwarded event data, which results in a null pointer dereference when the field is missing.\nFor more information see Int"}, {"cve_id": "CVE-2026-131177", "cvss_score": 7.1, "severity": "HIGH", "epss_percent": 0.32, "epss_percentile": 17.0, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.4, 10.2.9, 10.0.12, and 9.4.16, a user who does not hold the \"admin\" or \"power\" Splunk roles could run arbitrary Search Processing Language (SPL) searches with elevated privileges through saved search dispatch and access stored credentials and indexed data or modify lookup data.\nThe vulnerability is possible because Splunk Enterprise does not correctly neutralize caller-supplied saved search dispatch values before it places the values into an SPL search.\nFor more information see Search endpoint descriptions (https://help.splunk.com/en/splunk-enterprise/"}, {"cve_id": "CVE-2026-131181", "cvss_score": 7.1, "severity": "HIGH", "epss_percent": 0.39, "epss_percentile": 25.2, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.5, 10.2.9, 10.0.12, and 9.4.16, a user who does not hold the \"admin\" or \"power\" Splunk roles could use Data Model Acceleration to run malicious Search Processing Language (SPL) commands and perform actions through the Representational State Transfer (REST) API that the user cannot perform directly.\nThe vulnerability is possible because Splunk Enterprise does not neutralize user-provided data before it adds that data to a generated search.\nFor more information, see Accelerate data models (https://help.splunk.com/en/splunk-enterprise/manage-knowledge-obje"}, {"cve_id": "CVE-2026-131188", "cvss_score": 7.1, "severity": "HIGH", "epss_percent": 0.15, "epss_percentile": 2.2, "is_cisa_kev": false, "kev_info": null, "en_description": "In Splunk Enterprise versions below 10.4.4, 10.2.8, 10.0.11, and 9.4.16, an unauthenticated user could craft a malicious link that, if opened by an authenticated user, executes arbitrary Search Processing Language (SPL) searches with the victim's permissions. \nSuccessful exploitation could allow the unauthenticated user to access or modify data, alter Splunk platform configurations, and disrupt operations available to the affected user.\nThe vulnerability is possible because the Portable Document Format (PDF) generation component processes request data before it rejects deprecated GET requests "}], "ai_report": "### 1. 비전문가용 3줄 요약\n* **핵심 위험:** 사내 핵심 로그·보안 관제 플랫폼인 Splunk Enterprise에서 로그인 없이도 클러스터 설정을 탈취·조작(CVSS 9.4)하거나 내부 명령어를 실행할 수 있는 초고위험 취약점이 다수 발견되었습니다.\n* **잠재적 피해:** 공격 성공 시 전사 보안 감사 로그 조작, 침적 로그 삭제를 통한 침해 은폐, 인프라 내 임의 코드 실행 및 내부 시스템 장악으로 이어질 수 있습니다.\n* **대응 방향:** 기업 내 모든 Splunk 노드(인덱서, 서치헤드, 포워더 등)에 대한 최신 버전 패치를 최우선 진행해야 하며, 즉시 패치가 불가할 경우 외부 REST API 접근 차단 등 완화 조치가 시급합니다.\n\n---\n\n### 2. 위험성 및 사각지대 진단\n* **글로벌 공격 추세 대비 국내 관심도:**\n  * 최고 CVSS 9.4 및 9.1의 치명적(Critical) 등급 취약점이 포함되어 있음에도, 국내 보안공지 조회수(12,474회)는 평균(15,505회)을 밑돌아 **‘보안 사각지대(최우선 경보)’**로 식별되었습니다.\n  * 현재 CISA KEV(공격 악용 확인 목록)에는 미등재 상태이나, 비인가 원격 명령 실행(RCE) 및 인증 우회 경로가 명확하여 PoC(개념 증명 코드) 공개 시 급속도로 자동화 스캐닝 및 익스플로잇 타깃이 될 수 있습니다.\n* **방치 시 위험성:**\n  * Splunk는 기업 내 전사 보안 이벤트와 인증 정보가 집중되는 '두뇌' 역할을 하므로, 침해 시 단순 서비스 장애를 넘어 사내 전 영역에 대한 APT 공격의 발판 및 감사 증적 무력화 수단으로 악용될 수 있습니다.\n\n---\n\n### 3. 예상 공격 시나리오\n1. **초기 침투 및 인증 우회:**\n   * 공격자가 네트워크를 스캐닝하여 노출된 Splunk REST API 엔드포인트를 식별합니다.\n   * **CVE-2026-76536**을 악용하여 클러스터링 기본 설정의 빈 공유 비밀키(Empty Shared Secret)를 통해 인증 없이 클러스터 구성 정보를 읽고 악의적으로 변조합니다.\n2. **권한 없는 임의 명령/SPL 실행:**\n   * **CVE-2026-76535**를 통해 RapidDiag 수집 진단 기능을 호출함으로써, 인증되지 않은 외부 공격자가 유효한 관리자 세션인 것처럼 위장하여 임의 SPL(Search Processing Language) 명령을 전송합니다.\n3. **내부망 횡적이동 및 증적 인멸:**\n   * SPL 인젝션 및 지표 알림 악용(CVE-2026-76538/76540/76544)을 결합하여 최상위 시스템 권한을 획득하고, OS 레벨 커맨드 인젝션을 수행하여 저장된 자격증명(Credential)을 탈취하거나 침해 로그를 삭제하여 사각지대 침투를 지속합니다.\n\n---\n\n### 4. 긴급 대응 및 우회 조치 체크리스트\n* **[정식 조치] 최신 보안 패치 적용 (최우선 과제)**\n  * 사용 중인 버전에 맞춰 제조사 권고 최신 유지보수 버전으로 즉시 업그레이드 수행:\n    * 9.4.x 계열: **9.4.17** 이상으로 업데이트\n    * 10.0.x 계열: **10.0.12** 이상으로 업데이트\n    * 10.2.x 계열: **10.2.9** 이상으로 업데이트\n    * 10.4.x 계열: **10.4.5** 이상으로 업데이트\n    * 10.6.x 계열: **10.6.1** 이상으로 업데이트\n* **[임시 완화 1] Splunk 관리/REST API 포트 접근 제어**\n  * Splunk Web 및 REST API 기본 통신 포트(기본 8089/tcp 등)가 인터넷 및 신뢰할 수 없는 대역에 노출되지 않도록 방화벽/ACL을 통해 인가된 관리자 IP로만 엄격히 화이트리스트 제한.\n* **[임시 완화 2] 클러스터링 Secret Key 및 RapidDiag 점검**\n  * 클러스터링 구성(`server.conf`) 내 `pass4SymmKey`가 비어있거나 기본값으로 방치되어 있지 않은지 확인하고, 복잡도 높은 임의 문자열로 재설정.\n  * 패치 전까지 진단 툴킷(RapidDiag) 기능의 외부 호출 가능 여부를 점검하고 비인가 웹 요청 제한.\n* **[모니터링 강화] 비인가 SPL 실행 및 REST API 비정상 요청 탐지**\n  * Splunk 자체 접근 감사 로그(`splunkd.log`, `access.log`)에서 `/services/cluster/config` 경로 및 RapidDiag 관련 REST 엔드포인트로 유입되는 비인가·비정상 HTTP POST/PUT 요청 패턴에 대한 집중 모니터링 룰 적용."}, {"notice_num": 2646, "title": "Ascensio System 제품 보안 업데이트 권고", "date": "2026-11-23", "views": 18356, "url": "https://krcert.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72321", "cve_ids": ["CVE-2026-110385", "CVE-2026-113630", "CVE-2026-113627", "CVE-2026-97727", "CVE-2026-113631", "CVE-2026-110652"], "content": "□ 개요\no Ascensio System社는 자사 ONLYOFFICE Docs(Document Server) 제품에서 발생하는 취약점을 해결한 보안 업데이트 발표 [1]\no 영향을 받는 버전을 사용 중인 사용자는 해결 방안에 따라 최신 버전으로 업데이트 권고\n□ 설명\no ONLYOFFICE Docs에서 발생하는 External Control of File Name or Path 취약점(CVE-2026-110385) [1][2]\no ONLYOFFICE Docs에서 발생하는 OS Command Injection 취약점(CVE-2026-113630) [1][3]\no ONLYOFFICE Docs에서 발생하는 인가 우회 및 파일 읽기 취약점(CVE-2026-113627) [1][4]\no ONLYOFFICE Docs에서 발생하는 Path Traversal 취약점(CVE-2026-97727) [1][5]\no ONLYOFFICE Docs에서 발생하는 Missing Authorization 취약점(CVE-2026-113631) [1][6]\no ONLYOFFICE Docs에서 발생하는 Server-Side Request Forgery 취약점(CVE-2026-110652) [1][7]\n□ 영향을 받는 제품 및 해결 방안\n취약점\n제품명\n영향받는 버전\n해결 버전\nCVE-2026-110385\nONLYOFFICE Docs(Document Server)\n10.0.0 미만\n10.0.0\nCVE-2026-113630\nONLYOFFICE Docs(Document Server)\n9.4.0-129 이상 10.0.0 미만\n10.0.0\nCVE-2026-113627\nONLYOFFICE Docs(Document Server)\n10.0.0 미만\n10.0.0\nCVE-2026-97727\nONLYOFFICE Docs(Document Server)\n10.0.0 미만\n10.0.0\nCVE-2026-113631\nONLYOFFICE Docs(Document Server)\n9.4.0-129 이상 10.0.0 미만\n10.0.0\nCVE-2026-110652\nONLYOFFICE Docs(Document Server)\n2.5.0 이상 10.0.0 미만\n10.0.0\n※ 하단의 참고 사이트를 확인하여 업데이트 수행 [1]\n□ 참고사이트\n[1]\nhttps://helpcenter.onlyoffice.com/docs/changelog#security\n[2]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-110385\n[3]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-113630\n[4]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-113627\n[5]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-97727\n[6]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-113631\n[7]\nhttps://nvd.nist.gov/vuln/detail/CVE-2026-110652\n□ 문의사항\no 한국인터넷진흥원 사이버민원센터 : 국번없이 118\n□ 작성 : 디지털위협대응본부 취약점관리센터\n페이스북\n트위터\n카카오톡\n네이버\n공유하기\n닫기\n페이스북\n트위터\n카카오톡\n네이버\n링크복사", "views_per_hour": 150.92, "avg_board_views": 10675.5, "max_cvss": 7.8, "max_epss": 1.13, "is_cisa_kev": false, "ransomware_linked": false, "threat_score": 39.3, "category": "이슈 과열형 (저위험·고관심)", "cve_details": [{"cve_id": "CVE-2026-110385", "cvss_score": 0.0, "severity": "NONE", "epss_percent": 0.74, "epss_percentile": 50.8, "is_cisa_kev": false, "kev_info": null, "en_description": "A remote code execution vulnerability in ONLYOFFICE Document Server versions before10.0.0 allows an authenticated attacker with a valid Inbox-compatible JWT to execute arbitrary operating system commands as the ds service account. The Document Builder API improperly processes user-controlled converter XML supplied through the optional third argument of builder.SaveFile(). By injecting a duplicate m_sFileTo element, an attacker can override the server-generated output path and write arbitrary content outside the designated job directory. This allows the attacker to overwrite the runtime.json co"}, {"cve_id": "CVE-2026-113630", "cvss_score": 7.8, "severity": "HIGH", "epss_percent": 1.13, "epss_percentile": 66.1, "is_cisa_kev": false, "kev_info": null, "en_description": "Command injection in the documentserver-flush-cache.sh maintenance helper in ONLYOFFICE Docs (Document Server) 9.4.0-129 on the official onlyoffice/documentserver container allows a local attacker with command execution as the ds user to execute arbitrary commands as root via a crafted --hash argument that is interpolated unvalidated into a GNU sed expression, where the sed e flag runs attacker-controlled commands. The packaged sudoers policy permits ds to run the helper as root without a password and with unrestricted arguments."}, {"cve_id": "CVE-2026-113627", "cvss_score": 0.0, "severity": "NONE", "epss_percent": 0.0, "epss_percentile": 0.0, "is_cisa_kev": false, "kev_info": null, "en_description": ""}, {"cve_id": "CVE-2026-97727", "cvss_score": 0.0, "severity": "NONE", "epss_percent": 0.0, "epss_percentile": 0.0, "is_cisa_kev": false, "kev_info": null, "en_description": ""}, {"cve_id": "CVE-2026-113631", "cvss_score": 6.5, "severity": "MEDIUM", "epss_percent": 0.35, "epss_percentile": 21.4, "is_cisa_kev": false, "kev_info": null, "en_description": "Incorrect authorization in the sendForm RPC handler and Session JWT reconnect handling in ONLYOFFICE Docs (Document Server) 9.4.0-129 on the official onlyoffice/documentserver container allows an authenticated view-only user to export a reconstructed copy of a document, including content the viewer never displayed such as custom XML, custom document properties and field instruction text, even when download and form-filling are disabled. The attacker reconnects with a valid Session JWT while substituting an attacker-controlled callback URL, which the Session JWT does not bind, then invokes send"}, {"cve_id": "CVE-2026-110652", "cvss_score": 4.0, "severity": "MEDIUM", "epss_percent": 0.5, "epss_percentile": 35.9, "is_cisa_kev": false, "kev_info": null, "en_description": "ONLYOFFICE DocumentServer before 10.0.0 contains an unauthenticated server-side request forgery vulnerability in the /downloadfile/:docid endpoint that allows remote attackers to bypass the private-IP request-filtering-agent by exploiting the isInJwtToken flag when JWT verification is disabled in the default configuration. Attackers can submit a crafted request body containing an internal or loopback URL, which is treated as a DIRECT request skipping private-address filtering, causing the server to fetch and proxy back arbitrary private-network and cloud metadata content."}], "ai_report": "### 일반 모니터링 및 저위험 공지 안내\n- 본 공지는 현재 글로벌 실제 악용(CISA KEV) 또는 초고위험 임계치에 해당하지 않아 자동 AI 상세 분석 대상에서 제외되었습니다.\n- 필요 시 `dashboard_builder.py`에서 `generate_all_reports=True` 옵션으로 전체 리포트를 생성할 수 있습니다."}, {"notice_num": 2650, "title": "HPE 제품 보안 업데이트 권고", "date": "2026-11-25", "views": 10602, "url": "https://krcert.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72327", "cve_ids": ["CVE-2026-65204", "CVE-2026-65205", "CVE-2026-65206", "CVE-2026-65207", "CVE-2026-65209"], "content": "□ 개요\no HPE社는 자사 제품에서 발생하는 취약점을 해결한 보안 업데이트 발표 [1]\no 영향을 받는 버전을 사용 중인 사용자는 해결 방안에 따라 최신 버전으로 업데이트 권고\n□ 설명\no HPE Integrated Lights-Out 5(iLO 5), Integrated Lights-Out 6(iLO 6)에서 발생하는 취약점(CVE-2026-65204) [1]\no HPE Integrated Lights-Out 5(iLO 5), Integrated Lights-Out 6(iLO 6), Integrated Lights-Out 7(iLO 7)에서 발생하는 취약점(CVE-2026-65205) [1]\no HPE Integrated Lights-Out 5(iLO 5), Integrated Lights-Out 6(iLO 6), Integrated Lights-Out 7(iLO 7)에서 발생하는 취약점(CVE-2026-65206) [1]\no HPE Integrated Lights-Out 5(iLO 5), Integrated Lights-Out 6(iLO 6), Integrated Lights-Out 7(iLO 7)에서 발생하는 취약점(CVE-2026-65207) [1]\no HPE Integrated Lights-Out 5(iLO 5), Integrated Lights-Out 6(iLO 6), Integrated Lights-Out 7(iLO 7)에서 발생하는 취약점(CVE-2026-65209) [1]\n□ 영향을 받는 제품 및 해결 방안\n취약점\n제품명\n영향받는 버전\n해결 버전\nCVE-2026-65204\nIntegrated Lights-Out 5(iLO 5)\n3.22 미만\n3.22 이상\nCVE-2026-65204\nIntegrated Lights-Out 6(iLO 6)\n1.79 미만\n1.79 이상\nCVE-2026-65205\nIntegrated Lights-Out 5(iLO 5)\n3.22 미만\n3.22 이상\nCVE-2026-65205\nIntegrated Lights-Out 6(iLO 6)\n1.79 미만\n1.79 이상\nCVE-2026-65205\nIntegrated Lights-Out 7(iLO 7)\n1.25.01 미만\n1.25.01 이상\nCVE-2026-65206\nIntegrated Lights-Out 5(iLO 5)\n3.22 미만\n3.22 이상\nCVE-2026-65206\nIntegrated Lights-Out 6(iLO 6)\n1.79 미만\n1.79 이상\nCVE-2026-65206\nIntegrated Lights-Out 7(iLO 7)\n1.25.01 미만\n1.25.01 이상\nCVE-2026-65207\nIntegrated Lights-Out 5(iLO 5)\n3.22 미만\n3.22 이상\nCVE-2026-65207\nIntegrated Lights-Out 6(iLO 6)\n1.79 미만\n1.79 이상\nCVE-2026-65207\nIntegrated Lights-Out 7(iLO 7)\n1.25.01 미만\n1.25.01 이상\nCVE-2026-65209\nIntegrated Lights-Out 5(iLO 5)\n3.22 미만\n3.22 이상\nCVE-2026-65209\nIntegrated Lights-Out 6(iLO 6)\n1.79 미만\n1.79 이상\nCVE-2026-65209\nIntegrated Lights-Out 7(iLO 7)\n1.25.01 미만\n1.25.01 이상\n※ 하단의 참고 사이트를 확인하여 업데이트 수행 [1]\n□ 참고사이트\n[1]\nhttps://support.hpe.com/hpesc/public/docDisplay?docId=hpesbhf05170en_us&docLocale=en_US\n□ 문의사항\no 한국인터넷진흥원 사이버민원센터 : 국번없이 118\n□ 작성 : 디지털위협대응본부 취약점관리센터\n페이스북\n트위터\n카카오톡\n네이버\n공유하기\n닫기\n페이스북\n트위터\n카카오톡\n네이버\n링크복사", "views_per_hour": 144.0, "avg_board_views": 10675.5, "max_cvss": 0.0, "max_epss": 0.0, "is_cisa_kev": false, "ransomware_linked": false, "threat_score": 0.0, "category": "일반 모니터링", "cve_details": [{"cve_id": "CVE-2026-65204", "cvss_score": 0.0, "severity": "NONE", "epss_percent": 0.0, "epss_percentile": 0.0, "is_cisa_kev": false, "kev_info": null, "en_description": ""}, {"cve_id": "CVE-2026-65205", "cvss_score": 0.0, "severity": "NONE", "epss_percent": 0.0, "epss_percentile": 0.0, "is_cisa_kev": false, "kev_info": null, "en_description": ""}, {"cve_id": "CVE-2026-65206", "cvss_score": 0.0, "severity": "NONE", "epss_percent": 0.0, "epss_percentile": 0.0, "is_cisa_kev": false, "kev_info": null, "en_description": ""}, {"cve_id": "CVE-2026-65207", "cvss_score": 0.0, "severity": "NONE", "epss_percent": 0.0, "epss_percentile": 0.0, "is_cisa_kev": false, "kev_info": null, "en_description": ""}, {"cve_id": "CVE-2026-65209", "cvss_score": 0.0, "severity": "NONE", "epss_percent": 0.0, "epss_percentile": 0.0, "is_cisa_kev": false, "kev_info": null, "en_description": ""}], "ai_report": "### 일반 모니터링 및 저위험 공지 안내\n- 본 공지는 현재 글로벌 실제 악용(CISA KEV) 또는 초고위험 임계치에 해당하지 않아 자동 AI 상세 분석 대상에서 제외되었습니다.\n- 필요 시 `dashboard_builder.py`에서 `generate_all_reports=True` 옵션으로 전체 리포트를 생성할 수 있습니다."}];
+    let currentFilter = "ALL";
+    let selectedIndex = 0;
+
+    function getCategoryStyle(cat) {
+      if (cat.includes("사각지대")) return { badge: "badge-blindspot", color: "#ef4444" };
+      if (cat.includes("긴급")) return { badge: "badge-urgent", color: "#f59e0b" };
+      if (cat.includes("과열")) return { badge: "badge-overheat", color: "#a855f7" };
+      return { badge: "badge-normal", color: "#10b981" };
+    }
+
+    function renderKPIs() {
+      const total = NOTICES.length;
+      const blindspots = NOTICES.filter(n => n.category.includes("사각지대")).length;
+      const kevCount = NOTICES.filter(n => n.is_cisa_kev).length;
+      const avgViews = total ? Math.round(NOTICES.reduce((acc, n) => acc + n.views, 0) / total) : 0;
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label">전수 분석 보안 권고</div>
+          <div class="kpi-value" style="color:#38bdf8">${total}건</div>
+          <div class="kpi-sub">총 ${NOTICES.reduce((a, n) => a + n.cve_details.length, 0)}개 고유 CVE 교차 검증</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🚨 보안 사각지대 (최우선 경보)</div>
+          <div class="kpi-value" style="color:#ef4444">${blindspots}건</div>
+          <div class="kpi-sub">고위험 취약점이나 국내 조회수 평균 미달</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">💥 CISA KEV 실제 악용 확인</div>
+          <div class="kpi-value" style="color:#f59e0b">${kevCount}건</div>
+          <div class="kpi-sub">해외 실제 침해사고 악용 공식 등재</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">📊 게시판 평균 조회수</div>
+          <div class="kpi-value" style="color:#10b981">${avgViews.toLocaleString()}회</div>
+          <div class="kpi-sub">국내 관심도 판단 기준선</div>
+        </div>
+      `;
+    }
+
+    function renderMatrix() {
+      const svg = document.getElementById("matrixChart");
+      const width = 900, height = 260;
+      const padL = 65, padR = 35, padT = 25, padB = 38;
+      const plotW = width - padL - padR;
+      const plotH = height - padT - padB;
+
+      const maxViews = Math.max(...NOTICES.map(n => n.views), 10000) * 1.1;
+      const avgViews = NOTICES.length ? NOTICES[0].avg_board_views : 0;
+
+      const scaleX = (v) => padL + (v / maxViews) * plotW;
+      const scaleY = (score) => padT + plotH - (score / 100) * plotH;
+
+      const avgX = scaleX(avgViews);
+      const midY = scaleY(40);
+
+      let html = `
+        <!-- 사각지대 강조 영역 (좌상단: 고위험 & 평균 미만 조회수) -->
+        <rect x="${padL}" y="${padT}" width="${Math.max(avgX - padL, 0)}" height="${midY - padT}" fill="rgba(239, 68, 68, 0.08)" />
+        <text x="${padL + 10}" y="${padT + 18}" fill="#fca5a5" font-size="11" font-weight="bold">🚨 보안 사각지대 영역 (고위험 · 저관심)</text>
+
+        <!-- 축 및 기준선 -->
+        <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#334155" />
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#334155" />
+        <line x1="${avgX}" y1="${padT}" x2="${avgX}" y2="${padT + plotH}" stroke="#38bdf8" stroke-dasharray="4,4" />
+        <line x1="${padL}" y1="${midY}" x2="${width - padR}" y2="${midY}" stroke="#475569" stroke-dasharray="4,4" />
+
+        <text x="${avgX + 5}" y="${padT + plotH - 6}" fill="#38bdf8" font-size="10">평균 조회수 (${Math.round(avgViews).toLocaleString()})</text>
+        <text x="${width / 2}" y="${height - 10}" fill="#9ca3af" font-size="11" text-anchor="middle">국내 KISA 공지 조회수 (관심도) →</text>
+        <text x="18" y="${height / 2}" fill="#9ca3af" font-size="11" text-anchor="middle" transform="rotate(-90, 18, ${height / 2})">글로벌 위협점수 →</text>
+      `;
+
+      NOTICES.forEach((n, idx) => {
+        const cx = scaleX(n.views);
+        const cy = scaleY(n.threat_score);
+        const style = getCategoryStyle(n.category);
+        const isSelected = idx === selectedIndex;
+        const shortName = n.title.replace(" 제품 보안 업데이트 권고", "").slice(0, 14);
+
+        html += `
+          <g style="cursor:pointer" onclick="selectNotice(${idx})">
+            <circle cx="${cx}" cy="${cy}" r="${isSelected ? 9 : 6.5}" fill="${style.color}" stroke="${isSelected ? '#ffffff' : '#0f172a'}" stroke-width="2" />
+            <text x="${cx + 10}" y="${cy + 4}" fill="#e5e7eb" font-size="10.5">${shortName}</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = html;
+    }
+
+    function simpleMarkdownToHtml(md) {
+      if (!md) return "";
+      return md
+        .replace(/^### (.*$)/gim, "<h3>$1</h3>")
+        .replace(/^---$/gim, "<hr>")
+        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+        .replace(/^\- \[ \] (.*$)/gim, "<li>☐ $1</li>")
+        .replace(/^\- (.*$)/gim, "<li>$1</li>")
+        .replace(/^\d+\. (.*$)/gim, "<li>$1</li>")
+        .replace(/\n/g, "<br>");
+    }
+
+    function renderNoticeList() {
+      const listEl = document.getElementById("noticeList");
+      const filtered = NOTICES.map((n, idx) => ({ ...n, originalIdx: idx }))
+        .filter(n => currentFilter === "ALL" || n.category === currentFilter);
+
+      listEl.innerHTML = filtered.map(n => {
+        const style = getCategoryStyle(n.category);
+        const isSel = n.originalIdx === selectedIndex ? "selected" : "";
+        return `
+          <div class="notice-item ${isSel}" onclick="selectNotice(${n.originalIdx})">
+            <div class="notice-top">
+              <span class="badge ${style.badge}">${n.category}</span>
+              <span style="font-size:0.8rem; color:#9ca3af">No.${n.notice_num} | ${n.date}</span>
+            </div>
+            <div class="notice-title">${n.title}</div>
+            <div class="metrics-row">
+              <span class="metric-pill">👁️ 조회수: <strong>${n.views.toLocaleString()}</strong></span>
+              <span class="metric-pill">🔥 CVSS: <strong>${n.max_cvss}</strong></span>
+              <span class="metric-pill">📈 EPSS: <strong>${n.max_epss}%</strong></span>
+              <span class="metric-pill ${n.is_cisa_kev ? 'kev-true' : ''}">🛡️ KEV: ${n.is_cisa_kev ? '등재(악용확인)' : '미등재'}</span>
+              <span class="metric-pill">⚡ 위협점수: <strong>${n.threat_score}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderDetail() {
+      const n = NOTICES[selectedIndex];
+      if (!n) return;
+      const style = getCategoryStyle(n.category);
+
+      const cveRows = n.cve_details.length
+        ? n.cve_details.map(c => `
+            <div class="cve-row">
+              <span><strong>${c.cve_id}</strong> (${c.severity})</span>
+              <span>CVSS ${c.cvss_score} | EPSS ${c.epss_percent}% | ${c.is_cisa_kev ? '<strong style="color:#ef4444">KEV 악용</strong>' : 'KEV 미등재'}</span>
+            </div>
+          `).join("")
+        : `<div class="cve-row">추출된 개별 CVE 번호가 없습니다.</div>`;
+
+      document.getElementById("detailPanel").innerHTML = `
+        <div class="detail-header">
+          <span class="badge ${style.badge}">${n.category}</span>
+          <h2>${n.title}</h2>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span style="font-size:0.82rem; color:#9ca3af;">게시일: ${n.date} · 조회수: ${n.views.toLocaleString()}회 (시간당 ${n.views_per_hour}회)</span>
+            <a class="detail-link" href="${n.url}" target="_blank" rel="noopener">KISA 원문 공지 열기 ↗</a>
+          </div>
+        </div>
+
+        <div class="cve-box">
+          <div class="cve-box-title">🔍 추출된 CVE 전수 교차 검증 목록 (${n.cve_details.length}건)</div>
+          ${cveRows}
+        </div>
+
+        <div style="font-size:0.88rem; font-weight:600; color:#38bdf8; margin-bottom:8px;">🤖 Gemini AI 맞춤형 보안 대응 리포트</div>
+        <div class="ai-report-box">
+          ${simpleMarkdownToHtml(n.ai_report)}
+        </div>
+      `;
+    }
+
+    function selectNotice(idx) {
+      selectedIndex = idx;
+      renderMatrix();
+      renderNoticeList();
+      renderDetail();
+    }
+
+    document.getElementById("filterBar").addEventListener("click", (e) => {
+      if (!e.target.classList.contains("filter-btn")) return;
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+      e.target.classList.add("active");
+      currentFilter = e.target.dataset.filter;
+      renderNoticeList();
+    });
+
+    renderKPIs();
+    renderMatrix();
+    renderNoticeList();
+    renderDetail();
+  </script>
+</body>
+</html>
