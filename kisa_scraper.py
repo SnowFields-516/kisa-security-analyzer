@@ -90,7 +90,7 @@ def fetch_notice_detail(detail_url: str) -> dict:
 
 
 def fetch_notice_list(limit: int = 10) -> list[dict]:
-    """KISA 보안공지 게시판 목록에서 최신 공지 메타데이터를 스크래핑합니다."""
+    """KISA 보안공지 게시판 목록에서 상단 고정 '공지'를 제외하고 번호가 매겨진 게시글만 스크래핑합니다."""
     print("[INFO] KISA 보안공지 목록 페이지에 요청을 보냅니다...")
     response = requests.get(LIST_URL, headers=HEADERS, timeout=10)
     response.raise_for_status()
@@ -103,14 +103,23 @@ def fetch_notice_list(limit: int = 10) -> list[dict]:
         if len(notices) >= limit:
             break
 
+        cells = [td.get_text(strip=True) for td in row.find_all("td")]
+        if not cells:
+            continue
+
+        # 첫 번째 열(번호)이 순수 숫자인 게시글만 수집 (상단 '공지' 배지 제외)
+        notice_num_str = cells[0].replace(",", "")
+        if not notice_num_str.isdigit():
+            continue
+
         link_tag = row.find("a")
         if not link_tag or not link_tag.get("href"):
             continue
 
+        notice_num = int(notice_num_str)
         title = link_tag.get_text(strip=True)
         detail_url = urljoin(BASE_URL, link_tag["href"])
 
-        cells = [td.get_text(strip=True) for td in row.find_all("td")]
         posted_date = ""
         views = 0
 
@@ -118,13 +127,14 @@ def fetch_notice_list(limit: int = 10) -> list[dict]:
             if re.match(r"^\d{4}[-.]\d{2}[-.]\d{2}$", cell_text):
                 posted_date = cell_text.replace(".", "-")
 
-        for cell_text in reversed(cells):
+        # 번호 열(cells[0])을 제외한 나머지 열에서 뒤에서부터 조회수 탐색
+        for cell_text in reversed(cells[1:]):
             numeric_str = cell_text.replace(",", "")
             if numeric_str.isdigit():
                 views = int(numeric_str)
                 break
 
-        print(f"  -> 상세 수집 중: {title[:35]}... (조회수: {views})")
+        print(f"  -> [No.{notice_num}] 상세 수집 중: {title[:35]}... (조회수: {views})")
         try:
             detail_data = fetch_notice_detail(detail_url)
         except requests.RequestException as e:
@@ -133,6 +143,7 @@ def fetch_notice_list(limit: int = 10) -> list[dict]:
 
         notices.append(
             {
+                "notice_num": notice_num,
                 "title": title,
                 "date": posted_date,
                 "views": views,
@@ -159,8 +170,9 @@ def get_kisa_notices(limit: int = 10, force_refresh: bool = False) -> list[dict]
 
 
 if __name__ == "__main__":
-    results = get_kisa_notices(limit=5, force_refresh=False)
+    # 기존에 상단 공지만 담긴 캐시가 있다면 새로 덮어쓰기 위해 force_refresh=True로 1회 테스트
+    results = get_kisa_notices(limit=10, force_refresh=True)
     print("\n=== 수집 결과 요약 ===")
     for idx, item in enumerate(results, start=1):
-        print(f"{idx}. [{item['date']}] {item['title']}")
+        print(f"{idx}. [No.{item['notice_num']} | {item['date']}] {item['title']}")
         print(f"   - 조회수: {item['views']} | 추출된 CVE: {item['cve_ids']}")
