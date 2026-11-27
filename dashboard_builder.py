@@ -6,14 +6,17 @@ import webbrowser
 from gemini_analyzer import generate_security_report
 from threat_analyzer import enrich_notices_with_threat_intel
 
-OUTPUT_HTML_PATH = "index.html"
 
-
-def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_reports: bool = False) -> str:
+def build_dashboard(
+    output_path: str = "index_v2.html",
+    limit: int = 10,
+    force_refresh: bool = False,
+    generate_all_reports: bool = False,
+) -> str:
     """
     1. KISA 스크래핑 및 3대 위협 지표(CVSS, EPSS, KEV) 교차 분석 실행
     2. 사각지대(최우선 경보) 및 고위험 공지에 대해 Gemini AI 대응 리포트 생성
-    3. 분석 데이터를 내장한 단독 실행형 보안 관제 대시보드(index.html) 빌드
+    3. 분석 데이터를 내장한 단독 실행형 보안 관제 대시보드(output_path) 빌드
     """
     print("[1/3] KISA 보안공지 및 글로벌 위협 지표 데이터를 로드합니다...")
     notices = enrich_notices_with_threat_intel(limit=limit, force_refresh=force_refresh)
@@ -29,18 +32,18 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
             print(f"  -> ({idx}/{len(notices)}) AI 리포트 로드/생성 중: {notice['title'][:35]}...")
             notice["ai_report"] = generate_security_report(notice)
         else:
-            # 우선순위가 낮은 공지는 기존 캐시가 있으면 불러오고, 없으면 안내 문구 표시
             notice["ai_report"] = (
                 "### 일반 모니터링 및 저위험 공지 안내\n"
                 "- 본 공지는 현재 글로벌 실제 악용(CISA KEV) 또는 초고위험 임계치에 해당하지 않아 자동 AI 상세 분석 대상에서 제외되었습니다.\n"
                 "- 필요 시 `dashboard_builder.py`에서 `generate_all_reports=True` 옵션으로 전체 리포트를 생성할 수 있습니다."
             )
 
-    print("[3/3] HTML 보안 관제 대시보드(index.html)를 생성합니다...")
+    print(f"[3/3] HTML 보안 관제 대시보드({output_path})를 생성합니다...")
     generated_at = time.strftime("%Y-%m-%d %H:%M:%S")
-    notices_json = json.dumps(notices, ensure_ascii=False)
+    # HTML <script> 태그가 조기 종료되지 않도록 '</' 문자열을 안전하게 이스케이프
+    notices_json = json.dumps(notices, ensure_ascii=False).replace("</", "<\\/")
 
-    html_content = f"""<!DOCTYPE html>
+    html_content = rf"""<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -97,7 +100,6 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
       color: var(--accent-blue);
     }}
 
-    /* KPI Grid */
     .kpi-grid {{
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -114,7 +116,6 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
     .kpi-value {{ font-size: 1.85rem; font-weight: 700; }}
     .kpi-sub {{ font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }}
 
-    /* Matrix + Overview */
     .matrix-section {{
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -129,12 +130,13 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
     }}
     .legend {{ display: flex; gap: 14px; font-size: 0.8rem; color: var(--text-muted); flex-wrap: wrap; }}
     .legend span {{ display: inline-flex; align-items: center; gap: 6px; }}
     .dot {{ width: 10px; height: 10px; border-radius: 50%; display: inline-block; }}
 
-    /* Main Split Layout */
     .main-grid {{
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
@@ -152,7 +154,6 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
       padding: 20px;
     }}
 
-    /* Filter Buttons */
     .filters {{ display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }}
     .filter-btn {{
       background: #1f2937;
@@ -171,7 +172,6 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
       font-weight: 600;
     }}
 
-    /* Notice List Cards */
     .notice-list {{ display: flex; flex-direction: column; gap: 10px; }}
     .notice-item {{
       border: 1px solid var(--border);
@@ -219,7 +219,6 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
     }}
     .kev-true {{ color: #fca5a5; font-weight: 700; }}
 
-    /* Detail Report Panel */
     .detail-sticky {{ position: sticky; top: 20px; }}
     .detail-header {{ border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 16px; }}
     .detail-header h2 {{ font-size: 1.15rem; margin: 8px 0; color: #fff; }}
@@ -286,7 +285,7 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
           <span><i class="dot" style="background:#10b981"></i>일반 모니터링</span>
         </div>
       </div>
-      <svg id="matrixChart" viewBox="0 0 900 260" style="width:100%; height:auto; background:#0f172a; border-radius:8px; border:1px solid #1f2937;"></svg>
+      <svg id="matrixChart" viewBox="0 0 900 320" style="width:100%; height:auto; background:#0f172a; border-radius:8px; border:1px solid #1f2937;"></svg>
     </section>
 
     <div class="main-grid">
@@ -352,12 +351,12 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
 
     function renderMatrix() {{
       const svg = document.getElementById("matrixChart");
-      const width = 900, height = 260;
-      const padL = 65, padR = 35, padT = 25, padB = 38;
+      const width = 900, height = 320;
+      const padL = 65, padR = 45, padT = 38, padB = 50;
       const plotW = width - padL - padR;
       const plotH = height - padT - padB;
 
-      const maxViews = Math.max(...NOTICES.map(n => n.views), 10000) * 1.1;
+      const maxViews = Math.max(...NOTICES.map(n => n.views), 10000) * 1.12;
       const avgViews = NOTICES.length ? NOTICES[0].avg_board_views : 0;
 
       const scaleX = (v) => padL + (v / maxViews) * plotW;
@@ -367,37 +366,126 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
       const midY = scaleY(40);
 
       let html = `
-        <!-- 사각지대 강조 영역 (좌상단: 고위험 & 평균 미만 조회수) -->
         <rect x="${{padL}}" y="${{padT}}" width="${{Math.max(avgX - padL, 0)}}" height="${{midY - padT}}" fill="rgba(239, 68, 68, 0.08)" />
         <text x="${{padL + 10}}" y="${{padT + 18}}" fill="#fca5a5" font-size="11" font-weight="bold">🚨 보안 사각지대 영역 (고위험 · 저관심)</text>
 
-        <!-- 축 및 기준선 -->
         <line x1="${{padL}}" y1="${{padT + plotH}}" x2="${{width - padR}}" y2="${{padT + plotH}}" stroke="#334155" />
         <line x1="${{padL}}" y1="${{padT}}" x2="${{padL}}" y2="${{padT + plotH}}" stroke="#334155" />
         <line x1="${{avgX}}" y1="${{padT}}" x2="${{avgX}}" y2="${{padT + plotH}}" stroke="#38bdf8" stroke-dasharray="4,4" />
         <line x1="${{padL}}" y1="${{midY}}" x2="${{width - padR}}" y2="${{midY}}" stroke="#475569" stroke-dasharray="4,4" />
 
-        <text x="${{avgX + 5}}" y="${{padT + plotH - 6}}" fill="#38bdf8" font-size="10">평균 조회수 (${{Math.round(avgViews).toLocaleString()}})</text>
-        <text x="${{width / 2}}" y="${{height - 10}}" fill="#9ca3af" font-size="11" text-anchor="middle">국내 KISA 공지 조회수 (관심도) →</text>
-        <text x="18" y="${{height / 2}}" fill="#9ca3af" font-size="11" text-anchor="middle" transform="rotate(-90, 18, ${{height / 2}})">글로벌 위협점수 →</text>
+        <text x="${{avgX + 6}}" y="${{padT + plotH + 16}}" fill="#38bdf8" font-size="10.5">평균 조회수 (${{Math.round(avgViews).toLocaleString()}})</text>
+        <text x="${{width / 2}}" y="${{height - 10}}" fill="#9ca3af" font-size="11" text-anchor="middle">국내 KISA 공지 조회수 (관심도)</text>
+        <text x="18" y="${{height / 2}}" fill="#9ca3af" font-size="11" text-anchor="middle" transform="rotate(-90, 18, ${{height / 2}})">글로벌 위협점수</text>
       `;
 
-      NOTICES.forEach((n, idx) => {{
-        const cx = scaleX(n.views);
-        const cy = scaleY(n.threat_score);
-        const style = getCategoryStyle(n.category);
-        const isSelected = idx === selectedIndex;
-        const shortName = n.title.replace(" 제품 보안 업데이트 권고", "").slice(0, 14);
+      const points = NOTICES.map((n, idx) => ({{
+        n,
+        idx,
+        cx: scaleX(n.views),
+        cy: scaleY(n.threat_score),
+        label: n.title.replace(" 제품 보안 업데이트 권고", "").slice(0, 14)
+      }}));
 
-        html += `
-          <g style="cursor:pointer" onclick="selectNotice(${{idx}})">
-            <circle cx="${{cx}}" cy="${{cy}}" r="${{isSelected ? 9 : 6.5}}" fill="${{style.color}}" stroke="${{isSelected ? '#ffffff' : '#0f172a'}}" stroke-width="2" />
-            <text x="${{cx + 10}}" y="${{cy + 4}}" fill="#e5e7eb" font-size="10.5">${{shortName}}</text>
+      const occupiedBoxes = points.map(p => ({{
+        x1: p.cx - 10,
+        y1: p.cy - 10,
+        x2: p.cx + 10,
+        y2: p.cy + 10
+      }}));
+
+      function isOverlapping(box) {{
+        if (box.x1 < padL - 5 || box.x2 > width - 10 || box.y1 < 12 || box.y2 > height - 24) {{
+          return true;
+        }}
+        return occupiedBoxes.some(b =>
+          !(box.x2 + 4 < b.x1 || box.x1 - 4 > b.x2 || box.y2 + 3 < b.y1 || box.y1 - 3 > b.y2)
+        );
+      }}
+
+      const candidateOffsets = [
+        {{ dx: 11, dy: 4, align: "start", needsLeader: false }},
+        {{ dx: 18, dy: -22, align: "start", needsLeader: true }},
+        {{ dx: 18, dy: 26, align: "start", needsLeader: true }},
+        {{ dx: -18, dy: -22, align: "end", needsLeader: true }},
+        {{ dx: -18, dy: 26, align: "end", needsLeader: true }},
+        {{ dx: 26, dy: -42, align: "start", needsLeader: true }},
+        {{ dx: 26, dy: 46, align: "start", needsLeader: true }},
+        {{ dx: -26, dy: -42, align: "end", needsLeader: true }},
+        {{ dx: -26, dy: 46, align: "end", needsLeader: true }},
+        {{ dx: 35, dy: -62, align: "start", needsLeader: true }},
+        {{ dx: 35, dy: 64, align: "start", needsLeader: true }}
+      ];
+
+      let leaderLayer = "";
+      let pointLayer = "";
+      let labelLayer = "";
+
+      points.forEach((p) => {{
+        const style = getCategoryStyle(p.n.category);
+        const isSelected = p.idx === selectedIndex;
+        const textW = p.label.length * 6.8 + 6;
+
+        let chosen = candidateOffsets[0];
+        let finalBox = null;
+
+        for (const cand of candidateOffsets) {{
+          const tx = p.cx + cand.dx;
+          const ty = p.cy + cand.dy;
+          const box = cand.align === "start"
+            ? {{ x1: tx, y1: ty - 11, x2: tx + textW, y2: ty + 3 }}
+            : {{ x1: tx - textW, y1: ty - 11, x2: tx, y2: ty + 3 }};
+
+          if (!isOverlapping(box)) {{
+            chosen = cand;
+            finalBox = box;
+            break;
+          }}
+        }}
+
+        if (!finalBox) {{
+          const fallbackDy = (p.idx % 2 === 0) ? -32 : 34;
+          chosen = {{ dx: 20, dy: fallbackDy, align: "start", needsLeader: true }};
+          const tx = p.cx + chosen.dx;
+          const ty = p.cy + chosen.dy;
+          finalBox = {{ x1: tx, y1: ty - 11, x2: tx + textW, y2: ty + 3 }};
+        }}
+
+        occupiedBoxes.push(finalBox);
+
+        const tx = p.cx + chosen.dx;
+        const ty = p.cy + chosen.dy;
+
+        if (chosen.needsLeader) {{
+          const elbowX = p.cx + (chosen.dx > 0 ? 12 : -12);
+          const lineY = ty + 3;
+          const endX = chosen.align === "start" ? tx + Math.min(textW, 55) : tx - Math.min(textW, 55);
+          const strokeColor = isSelected ? "#ffffff" : style.color;
+
+          leaderLayer += `
+            <polyline points="${{p.cx}},${{p.cy}} ${{elbowX}},${{lineY}} ${{endX}},${{lineY}}"
+                      fill="none" stroke="${{strokeColor}}" stroke-width="1.2" stroke-opacity="0.85" />
+          `;
+        }}
+
+        pointLayer += `
+          <g style="cursor:pointer" onclick="selectNotice(${{p.idx}})">
+            <circle cx="${{p.cx}}" cy="${{p.cy}}" r="${{isSelected ? 9 : 6.5}}"
+                    fill="${{style.color}}" stroke="${{isSelected ? '#ffffff' : '#0f172a'}}" stroke-width="2" />
+          </g>
+        `;
+
+        labelLayer += `
+          <g style="cursor:pointer" onclick="selectNotice(${{p.idx}})">
+            <text x="${{tx}}" y="${{ty}}" text-anchor="${{chosen.align}}"
+                  fill="${{isSelected ? '#ffffff' : '#e5e7eb'}}"
+                  font-weight="${{isSelected ? '700' : '500'}}"
+                  font-size="11">${{p.label}}</text>
           </g>
         `;
       }});
 
-      svg.innerHTML = html;
+      svg.innerHTML = html + leaderLayer + pointLayer + labelLayer;
     }}
 
     function simpleMarkdownToHtml(md) {{
@@ -409,7 +497,7 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
         .replace(/^\- \[ \] (.*$)/gim, "<li>☐ $1</li>")
         .replace(/^\- (.*$)/gim, "<li>$1</li>")
         .replace(/^\d+\. (.*$)/gim, "<li>$1</li>")
-        .replace(/\\n/g, "<br>");
+        .replace(/\n/g, "<br>");
     }}
 
     function renderNoticeList() {{
@@ -499,15 +587,20 @@ def build_dashboard(limit: int = 10, force_refresh: bool = False, generate_all_r
 </html>
 """
 
-    with open(OUTPUT_HTML_PATH, "w", encoding="utf-8") as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         f.write(html_content)
 
-    abs_path = os.path.abspath(OUTPUT_HTML_PATH)
+    abs_path = os.path.abspath(output_path)
     print(f"[SUCCESS] 대시보드 생성 완료: {abs_path}")
     return abs_path
 
 
 if __name__ == "__main__":
-    html_file = build_dashboard(limit=10, force_refresh=False, generate_all_reports=False)
+    html_file = build_dashboard(
+        output_path="index_v2.html",
+        limit=10,
+        force_refresh=False,
+        generate_all_reports=False,
+    )
     if html_file:
         webbrowser.open(f"file://{html_file}")
